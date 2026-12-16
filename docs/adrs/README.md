@@ -1,0 +1,54 @@
+# Decisões arquiteturais da Horalis (ADRs)
+
+Porta de entrada das decisões arquiteturais da Horalis de 2019 a 2025, reconstruídas a partir do código, do histórico do git e dos
+rastros (`contexto/`, `docs/ARQUITETURA.md`, `docs/postmortems/`). Cada ADR segue o formato MADR e cita os commits e arquivos em que se
+apoia. Onde as fontes não respondem o porquê ou as alternativas, a ADR diz `Needs Input` e o que falta saber.
+
+- Retrato do sistema de hoje: [HLD](../HLD.md)
+- Diagramas C4 de hoje: [docs/c4](../c4/)
+- Material de trabalho (não são ADRs): [mapeamento de candidatos](_mapeamento.md) e [diário de erros da IA](_diario.md)
+
+## Índice
+
+| Nº | Título | Status | Data | Link |
+|---|---|---|---|---|
+| 001 | Monólito Laravel com telas renderizadas em Blade | Accepted | 2019-04-01 | [ADR-001](ADR-001-monolito-laravel-com-telas-blade.md) |
+| 002 | PostgreSQL como banco de dados | Accepted | 2019-04-01 | [ADR-002](ADR-002-postgresql-como-banco-de-dados.md) |
+| 003 | Isolamento dos dados das clínicas por um schema por clínica | Superseded | 2019-04-02 | [ADR-003](ADR-003-isolamento-de-clinicas-por-schema.md) |
+| 004 | Hospedagem de produção numa VPS única | Superseded | 2019-04-02 | [ADR-004](ADR-004-hospedagem-em-vps-unica.md) |
+| 005 | Lembretes enviados por comando agendado, de forma síncrona, por e-mail | Superseded | 2019-06-03 | [ADR-005](ADR-005-lembretes-por-comando-agendado-sincrono.md) |
+| 006 | Fila no Redis com worker dedicado para o envio de lembretes | Accepted | 2020-02-12 | [ADR-006](ADR-006-fila-redis-com-worker-dedicado.md) |
+| 007 | Interface `CanalLembrete` entre o job de lembrete e os provedores | Accepted | 2020-03-10 | [ADR-007](ADR-007-interface-de-canal-de-lembrete.md) |
+| 008 | SMS via Twilio como canal dos lembretes | Accepted | 2020-03-10 | [ADR-008](ADR-008-sms-via-twilio-para-lembretes.md) |
+| 009 | API REST no monólito, com a versão na URL (`/api/v1`) | Accepted | 2021-02-17 | [ADR-009](ADR-009-api-rest-versionada-na-url.md) |
+| 010 | Autenticação do app do paciente com Laravel Sanctum | Accepted | 2021-02-17 | [ADR-010](ADR-010-autenticacao-da-api-com-sanctum.md) |
+| 011 | Migração da produção da VPS para a AWS | Accepted | 2021-06-07 | [ADR-011](ADR-011-migracao-da-vps-para-a-aws.md) |
+| 012 | Anexos no S3, privados, com download por URL pré-assinada | Accepted | 2021-08-10 | [ADR-012](ADR-012-anexos-no-s3-com-url-pre-assinada.md) |
+| 013 | Criptografia de campo para CPF e notas clínicas, com hash para busca | Accepted | 2022-05-03 | [ADR-013](ADR-013-criptografia-de-campos-sensiveis.md) |
+| 014 | Schema único com coluna `tenant_id` e escopo global na aplicação | Accepted | 2022-05-20 | [ADR-014](ADR-014-schema-unico-com-tenant-id.md) |
+| 015 | Busca de pacientes com Laravel Scout e Meilisearch | Rejected | 2023-05-09 | [ADR-015](ADR-015-busca-de-pacientes-com-meilisearch.md) |
+| 016 | WhatsApp (Cloud API) como canal principal dos lembretes, com SMS de fallback | Accepted | 2023-09-12 | [ADR-016](ADR-016-whatsapp-como-canal-principal-de-lembretes.md) |
+
+Status (termos do curso, em inglês): **Accepted**, vigente; **Superseded**, substituída por outra ADR (a sucessora está nos metadados);
+**Rejected**, avaliada e não adotada.
+
+## Linha do tempo
+
+| Ano | Decisões | O que aconteceu |
+|---|---|---|
+| 2019 | [001](ADR-001-monolito-laravel-com-telas-blade.md), [002](ADR-002-postgresql-como-banco-de-dados.md), [003](ADR-003-isolamento-de-clinicas-por-schema.md), [004](ADR-004-hospedagem-em-vps-unica.md), [005](ADR-005-lembretes-por-comando-agendado-sincrono.md) | MVP de três meses para três clínicas: monólito Laravel/Blade, Postgres com um schema por clínica (LGPD), VPS única, lembrete por e-mail enviado na hora pelo cron. No ar em 2019-07-01. |
+| 2020 | [006](ADR-006-fila-redis-com-worker-dedicado.md), [007](ADR-007-interface-de-canal-de-lembrete.md), [008](ADR-008-sms-via-twilio-para-lembretes.md) | Lembretes duplicados levam à fila no Redis com worker (substitui a 005). Pacientes não leem e-mail: interface de canal e SMS pelo Twilio. |
+| 2021 | [009](ADR-009-api-rest-versionada-na-url.md), [010](ADR-010-autenticacao-da-api-com-sanctum.md), [011](ADR-011-migracao-da-vps-para-a-aws.md), [012](ADR-012-anexos-no-s3-com-url-pre-assinada.md) | App do paciente: API REST `/api/v1` com Sanctum. Saída da VPS para a AWS (substitui a 004). A segunda instância expõe estado local: anexos no S3. |
+| 2022 | [013](ADR-013-criptografia-de-campos-sensiveis.md), [014](ADR-014-schema-unico-com-tenant-id.md) | Deploy de 5h30 por causa dos 380 schemas (postmortem). A DPO exige criptografia de campo antes de unificar; schema único com `tenant_id` (substitui a 003). |
+| 2023 | [015](ADR-015-busca-de-pacientes-com-meilisearch.md), [016](ADR-016-whatsapp-como-canal-principal-de-lembretes.md) | Meilisearch testado e rejeitado. WhatsApp vira o canal principal, com o SMS como fallback (emenda a 008). |
+| 2024–2025 | — | Nenhuma decisão arquitetural nova nas fontes: ajustes de jobs, versões, ambiente de dev e refatorações (ver candidatos descartados). |
+
+```text
+2019 ─ 001 Monólito ─ 002 Postgres ─ 003 Schema/clínica ─ 004 VPS ─ 005 Lembrete síncrono
+2020 ─ 006 Fila Redis (⟂005) ─ 007 CanalLembrete ─ 008 SMS Twilio
+2021 ─ 009 API /v1 ─ 010 Sanctum ─ 011 AWS (⟂004) ─ 012 Anexos S3
+2022 ─ 013 Criptografia de campo ─ 014 tenant_id (⟂003)
+2023 ─ 015 Meilisearch (Rejected) ─ 016 WhatsApp + fallback SMS (emenda 008)
+```
+
+(⟂ = substitui)
