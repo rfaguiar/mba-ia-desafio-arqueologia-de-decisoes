@@ -1,0 +1,44 @@
+# Diário da investigação e dos erros da IA
+
+Artefato intermediário (fora do padrão `ADR-*`). Registra, **no momento em que acontecem**, as afirmações da IA
+(Claude Code) que não resistiram à conferência contra as fontes, e o que foi feito. É a base da seção
+"Erros da IA" do [README](../../README.md).
+
+Formato: o que a IA afirmou → evidência que desmentiu → correção.
+
+---
+
+## E1. "Num fork, o `gh` abre o PR no repositório pai por padrão" (fase 0, plano)
+
+- **Afirmação da IA:** no plano, a IA afirmou que o repositório rfaguiar/mba-ia-desafio-arqueologia-de-decisoes é um
+  fork do GitHub e que, por isso, `gh pr create` abriria o PR no `devfullcycle`.
+- **Evidência:** `gh repo view --json parent` voltou com `parent` vazio:
+  para o GitHub, o repositório não tem um pai ligado.
+- **Correção:** a regra de segurança continua (todo `gh pr create` leva `--repo rfaguiar/...` explícito, e a URL do PR é conferida),
+  mas a justificativa do plano estava errada. Lição: até afirmação sobre ferramenta precisa ser checada.
+
+## E2. Lista inicial de candidatos sem Postgres e sem a VPS (fase 1)
+
+- **Afirmação da IA:** a primeira lista de candidatos começava em "monólito Laravel + Blade" e "schema por clínica", e tratava a
+  migração para a AWS como uma decisão sem antecessora.
+- **Evidência:** a ata `contexto/atas/2019-04-02-kickoff-tecnico.md` registra, em "Outros pontos de stack", o banco Postgres e a
+  hospedagem numa VPS única. A VPS aparece no histórico em `48fa4b5` (2019-06-25, `scripts/deploy.sh`) e sai em `cad4e26` (2021-06-08).
+- **Correção:** entraram dois candidatos: PostgreSQL (porquê sem fonte → `Needs Input`) e VPS única, que é **substituída** pela
+  migração para a AWS. Sem isso, a relação `supersedes` VPS → AWS ficaria de fora.
+
+## E3. "Sessão no Redis" proposta como ADR própria (fase 1)
+
+- **Afirmação da IA:** no plano, a sessão no Redis (`4e96d46`) era o candidato #10, uma ADR separada.
+- **Evidência:** `git show --stat 4e96d46` mostra 3 arquivos e 4 linhas (`config/session.php`, `config/cache.php`, `.env.example`):
+  é troca de driver por configuração. O próprio rastro trata a mudança como detalhe ("sessão é só SESSION_DRIVER=redis, usa a conexão
+  que já existe", `contexto/slack/arquitetura.md`, 2021-08-10). Pela regra dos 3 Es e pelo enunciado, ajuste de configuração não vira ADR.
+- **Correção:** foi para os candidatos descartados do índice e aparece como consequência na ADR dos anexos no S3, que é a decisão estrutural
+  daquele dia (deixar a aplicação sem estado local para rodar em mais de uma instância).
+
+## E4. `d93c79b` citado como evidência da migração para a AWS (fase 1)
+
+- **Afirmação da IA:** o plano listava `d93c79b` ("scheduler em contêiner próprio") como evidência da ida para a AWS.
+- **Evidência:** `git show d93c79b` altera só o `docker-compose.yml` de desenvolvimento. Não fala de AWS, RDS nem ElastiCache.
+  O que mostra a saída da VPS é `cad4e26` (remove `scripts/deploy.sh`, `scripts/crontab` e `scripts/supervisor/horalis-worker.conf`).
+- **Correção:** a ADR da AWS cita `cad4e26` e `69b2887` (aplicação atrás de balanceador). `d93c79b` aparece só como consequência
+  (o cron da VPS sai e o `schedule:work` ganha contêiner), sem ser tratado como prova da migração.
