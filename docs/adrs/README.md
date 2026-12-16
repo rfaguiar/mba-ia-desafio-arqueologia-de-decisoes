@@ -52,3 +52,47 @@ Status (termos do curso, em inglês): **Accepted**, vigente; **Superseded**, sub
 ```
 
 (⟂ = substitui)
+
+## Grafo de relações
+
+Uma seta por par de ADRs relacionadas, idêntica aos metadados `Relações` de cada ADR: setas cheias para `supersedes` e `amends`,
+setas pontilhadas para `depends on` e `relates to`. Nós em cinza estão `Superseded`, e o vermelho está `Rejected`.
+
+```mermaid
+flowchart LR
+    ADR001["ADR-001<br/>Monólito Laravel + Blade"]
+    ADR002["ADR-002<br/>PostgreSQL"]
+    ADR003["ADR-003<br/>Schema por clínica"]
+    ADR004["ADR-004<br/>VPS única"]
+    ADR005["ADR-005<br/>Lembrete síncrono"]
+    ADR006["ADR-006<br/>Fila Redis + worker"]
+    ADR007["ADR-007<br/>Interface CanalLembrete"]
+    ADR008["ADR-008<br/>SMS via Twilio"]
+    ADR009["ADR-009<br/>API REST /api/v1"]
+    ADR010["ADR-010<br/>Sanctum"]
+    ADR011["ADR-011<br/>Migração para AWS"]
+    ADR012["ADR-012<br/>Anexos no S3"]
+    ADR013["ADR-013<br/>Criptografia de campo"]
+    ADR014["ADR-014<br/>Schema único com tenant_id"]
+    ADR015["ADR-015<br/>Meilisearch"]
+    ADR016["ADR-016<br/>WhatsApp + fallback SMS"]
+
+    ADR006 -->|supersedes| ADR005
+    ADR011 -->|supersedes| ADR004
+    ADR014 -->|supersedes| ADR003
+    ADR016 -->|amends| ADR008
+    ADR007 -.->|depends on| ADR006
+    ADR008 -.->|depends on| ADR007
+    ADR016 -.->|depends on| ADR007
+    ADR010 -.->|depends on| ADR009
+    ADR012 -.->|depends on| ADR011
+    ADR014 -.->|depends on| ADR013
+    ADR009 -.->|relates to| ADR001
+
+    classDef superseded fill:#e0e0e0,stroke:#757575,color:#424242
+    classDef rejected fill:#fde0dc,stroke:#c62828,color:#b71c1c
+    class ADR003,ADR004,ADR005 superseded
+    class ADR015 rejected
+```
+
+ADR-002 e ADR-015 não têm relação registrada nas fontes e aparecem como nós isolados.
