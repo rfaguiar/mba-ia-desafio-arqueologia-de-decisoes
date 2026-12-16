@@ -41,7 +41,7 @@ hash para a busca por CPF do jeito que você descreveu"):
 
 ### Negativas
 
-- O CPF deixa de ser pesquisável diretamente e de servir para busca parcial: só a igualdade do hash funciona (consequência do mecanismo
+- O CPF deixa de ser pesquisável diretamente: a busca passa a depender do hash (consequência do mecanismo
   descrito no e-mail: "o CPF criptografado não pode ser pesquisado diretamente").
 - Duas chaves para guardar fora do banco (`APP_KEY` para o cast e `CPF_HASH_KEY` para o hash); a DPO pede que a chave do hash "fique
   separada do banco, como a chave de criptografia".
