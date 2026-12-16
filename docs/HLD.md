@@ -227,3 +227,62 @@ Não há envio de e-mail no HEAD: `MAIL_MAILER=log`, e o canal de e-mail dos lem
 - **Busca de pacientes** no próprio banco; o Meilisearch foi testado e rejeitado para o volume atual (~30 mil pacientes na maior clínica)
   ([ADR-015](adrs/ADR-015-busca-de-pacientes-com-meilisearch.md), Rejected).
 - **Agendamento concorrente**: transação com `lockForUpdate` no profissional e checagem de conflito (409).
+
+## 8. Segurança
+
+- **Isolamento entre clínicas** na aplicação: escopo global por `tenant_id` mais o middleware `tenant`, com testes de isolamento
+  (`tests/Feature/Tenancy/IsolamentoEntreClinicasTest.php`) ([ADR-014](adrs/ADR-014-schema-unico-com-tenant-id.md)).
+- **Dados sensíveis cifrados por campo** (`cpf`, `notas_clinicas`) com a `APP_KEY`; CPF pesquisável só pelo HMAC com chave própria
+  `CPF_HASH_KEY` ([ADR-013](adrs/ADR-013-criptografia-de-campos-sensiveis.md)). Em produção, o RDS também tem criptografia de disco [rastro].
+- **Autenticação**: sessão para a equipe; Sanctum com token opaco por dispositivo para o paciente, revogável apagando o registro
+  ([ADR-010](adrs/ADR-010-autenticacao-da-api-com-sanctum.md)). Senhas com hash (cast `hashed`).
+- **Anexos privados**: bucket sem acesso público, download só por URL pré-assinada de 10 minutos depois do login; upload limitado a 10 MB
+  e a pdf/jpg/png/txt.
+- CSRF no painel; limite de taxa de 60 requisições por minuto na API; `TrustProxies` aceita qualquer proxy (`'*'`), para rodar atrás do balanceador.
+
+## 9. Observabilidade
+
+- **Erros**: Sentry captura as exceções não tratadas (`app/Exceptions/Handler.php`, `config/sentry.php`); `SENTRY_TRACES_SAMPLE_RATE=0` no
+  `.env.example` (sem tracing de desempenho por padrão).
+- **Logs**: canal `stderr` (`LOG_CHANNEL=stderr`, desde `69b2887`), lido pela plataforma de contêineres. Logs de negócio: mudança de status
+  do agendamento (com usuário, de/para), aviso da lista de espera e falha por canal de lembrete (`Log::warning`).
+- **Saúde**: `GET /health` sem dependências (não testa banco nem Redis); healthcheck do contêiner `app` pelo arquivo `/tmp/horalis-pronto`,
+  criado depois das migrations.
+- **Filas**: tabela `failed_jobs`; não há painel de filas (Horizon) no projeto.
+- `Needs Input`: alertas configurados no Sentry (o postmortem de 2022 pede um alerta de volume) e métricas de infraestrutura não estão no repositório.
+
+## 10. Riscos
+
+Riscos observados no HEAD. São leitura deste HLD, não decisões registradas.
+
+| # | Risco | Evidência no código | Impacto |
+|---|---|---|---|
+| R1 | Vazamento entre clínicas por consulta fora do escopo global | `TenantScope` só filtra com `TenantContext` ativo; fora de requisição (comandos, jobs) não há filtro; `DB::table` em `CriptografarDadosPacientes` | Dados de saúde de uma clínica visíveis para outra; a mitigação depende de testes e revisão (ata de 2022-05-20) |
+| R2 | `tenant_id` anulável nas tabelas da clínica | migration de 2022-06-09 usa `->nullable()` | Registro sem dono, invisível ou visível conforme o contexto |
+| R3 | Tokens da API sem expiração | `config/sanctum.php`: `'expiration' => null` | Token de celular perdido vale até ser revogado manualmente |
+| R4 | Papéis sem autorização | `users.papel` só aparece no layout; nenhuma policy/gate nas rotas | Recepção e profissional acessam tudo do painel da própria clínica |
+| R5 | Dependência de dois provedores de mensagens | `CanalComFallback`; instabilidade do Twilio em 2024-03-11 [rastro] | Lembretes atrasados ou perdidos se ambos falharem; as tentativas são limitadas a 3 |
+| R6 | Chaves criptográficas críticas | `APP_KEY` (casts) e `CPF_HASH_KEY` | Perda da chave torna CPF e notas ilegíveis; vazamento expõe tudo. Gestão e rotação: `Needs Input` |
+| R7 | Health check raso | `/health` não toca banco, Redis ou S3 | O balanceador pode mandar tráfego para uma instância sem dependências |
+| R8 | Lista de espera só registra | `AvisarListaEspera` grava `avisado_em` e escreve log, sem enviar mensagem | O nome sugere notificação ao paciente, que não acontece no código |
+| R9 | Documentação de 2019 desatualizada | `docs/ARQUITETURA.md` | Leitores humanos e agentes podem tomar como atual o que mudou (seção 11) |
+| R10 | Infraestrutura de produção fora do repositório | só existe o compose de dev | Produção descrita apenas por rastros; divergências não detectáveis pelo código |
+
+## 11. O que não existe mais (não usar como referência)
+
+| Descrito em `docs/ARQUITETURA.md` (2019) | Hoje | ADR |
+|---|---|---|
+| Um schema por clínica, `DefinirSchemaTenant`, `tenants:migrate`, `tenants:criar` | Schema único com `tenant_id` | [ADR-003](adrs/ADR-003-isolamento-de-clinicas-por-schema.md) → [ADR-014](adrs/ADR-014-schema-unico-com-tenant-id.md) |
+| VPS única, `scripts/deploy.sh`, cron do servidor | AWS (RDS, ElastiCache, S3); contêiner `scheduler` em dev | [ADR-004](adrs/ADR-004-hospedagem-em-vps-unica.md) → [ADR-011](adrs/ADR-011-migracao-da-vps-para-a-aws.md) |
+| `lembretes:enviar` síncrono por SMTP | `lembretes:enfileirar` + fila + worker | [ADR-005](adrs/ADR-005-lembretes-por-comando-agendado-sincrono.md) → [ADR-006](adrs/ADR-006-fila-redis-com-worker-dedicado.md) |
+| Lembrete por e-mail; mailhog no compose | WhatsApp com fallback para SMS; sem e-mail | [ADR-016](adrs/ADR-016-whatsapp-como-canal-principal-de-lembretes.md) |
+| Anexos no disco local, servidos pelo Laravel | S3 com URL pré-assinada | [ADR-012](adrs/ADR-012-anexos-no-s3-com-url-pre-assinada.md) |
+| Sessão em arquivo | Sessão no Redis | [ADR-012](adrs/ADR-012-anexos-no-s3-com-url-pre-assinada.md) (contexto) |
+| Laravel 5.8 | Laravel 10 / PHP 8.2 | — (upgrade de rotina) |
+| "Próximos passos": GraphQL e microsserviço de agenda | API REST `/api/v1` no monólito | [ADR-009](adrs/ADR-009-api-rest-versionada-na-url.md) |
+| Status do agendamento: agendado, confirmado, cancelado | Mais `faltou` e `realizado` (`fc66a73`) | — |
+
+---
+
+*Fatos marcados [código] e [compose] foram conferidos no HEAD. Os marcados [rastro] vêm de `contexto/` ou do postmortem e não têm
+confirmação no código. `Needs Input` indica o que nenhuma fonte responde.*
