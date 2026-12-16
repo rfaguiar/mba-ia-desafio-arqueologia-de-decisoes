@@ -42,3 +42,12 @@ Formato: o que a IA afirmou → evidência que desmentiu → correção.
   O que mostra a saída da VPS é `cad4e26` (remove `scripts/deploy.sh`, `scripts/crontab` e `scripts/supervisor/horalis-worker.conf`).
 - **Correção:** a ADR da AWS cita `cad4e26` e `69b2887` (aplicação atrás de balanceador). `d93c79b` aparece só como consequência
   (o cron da VPS sai e o `schedule:work` ganha contêiner), sem ser tratado como prova da migração.
+
+## E5. Data da ADR do monólito fora da janela da decisão (fase 2)
+
+- **Afirmação da IA:** o plano dava 2019-04-02 (data da ata do kickoff) como data do "Monólito Laravel + Blade".
+- **Evidência:** `git log -1 --date=short c5c258b` e `92b00f0` mostram 2019-04-01: o projeto Laravel foi criado e o front-end do
+  skeleton removido ("vamos de blade puro") **um dia antes** da ata. Pela regra do enunciado, a janela vai do primeiro registro
+  até o último commit que implementa a decisão. Como os dois commits são do dia 1, a data da ata cairia fora dela.
+- **Correção:** as ADR-001 e 002 usam 2019-04-01, a data de `c5c258b`, citado nas duas. O critério de data ficou escrito no mapeamento
+  (`docs/adrs/_mapeamento.md`, triagem): primeiro registro citado na ADR, nunca depois do último commit de implementação.
