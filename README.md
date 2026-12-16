@@ -1,223 +1,173 @@
-# Arqueologia de Decisões: Reconstruindo o Porquê de um Legado com IA
+# Arqueologia de decisões da Horalis
 
-A Horalis é um SaaS de agendamento para clínicas que está no ar desde 2019. Nasceu como um MVP de três meses para três clínicas parceiras e hoje atende centenas, com painel para a recepção, uma API para o app do paciente e lembretes automáticos de consulta. Nesses seis anos e meio, o sistema passou por decisões grandes, algumas desfeitas anos depois. Nenhuma foi registrada como decisão.
+Reconstrução, a partir do código, do histórico do git e de rastros incompletos, das **decisões arquiteturais** da Horalis (SaaS de
+agendamento para clínicas, PHP 8.2 + Laravel 10, de 2019 a 2025) e do **retrato da arquitetura de hoje**, sem inventar nada.
 
-O CTO fundador e a primeira desenvolvedora, que tomaram boa parte dessas decisões, já saíram da empresa. Ficaram o código, o histórico do git, um documento de arquitetura escrito em 2019 e o que a tech lead, Camila Rocha, conseguiu exportar de atas, e-mails e canais do Slack.
+> O histórico prova o quê e quando; os rastros sugerem o porquê; o que nenhuma fonte responde vira `Needs Input`.
 
-O assunto virou urgente quando o time começou a usar agentes de IA no código. Cada nova sessão é um funcionário novo que não sabe nada do projeto, e, sem contexto confiável, os agentes tratam como vigente o que já mudou e propõem mudanças sem saber por que o sistema é como é. A Camila quer resolver isso pela raiz e passou a missão para você.
+Enunciado original do desafio: [README do repositório base](https://github.com/devfullcycle/mba-ia-desafio-arqueologia-de-decisoes/blob/main/README.md)
+(também no histórico deste fork, no commit `683762f`).
 
-O desafio cabe em uma frase: reconstruir, a partir do código, do histórico do git e de rastros incompletos, as decisões arquiteturais da Horalis e o retrato da arquitetura de hoje, sem inventar nada.
+## Mapa da entrega e ordem de leitura
 
-A tensão central está nessa última parte. O histórico prova o que mudou e quando, mas não diz por quê. Os rastros dizem por quê, mas são incompletos e nem sempre concordam entre si. E a IA, sua principal ferramenta aqui, preenche lacunas com o que soa razoável. Separar o que está provado do que só parece plausível é o trabalho.
+| Ordem | O quê | Onde |
+|---|---|---|
+| 1 | Este README: como o trabalho foi feito | `README.md` |
+| 2 | Índice das decisões: tabela, linha do tempo, grafo de relações e candidatos descartados | [docs/adrs/README.md](docs/adrs/README.md) |
+| 3 | As 16 ADRs, em ordem cronológica (comece pelas que o grafo liga: 003 → 014, 004 → 011, 005 → 006, 008 → 016) | [docs/adrs/](docs/adrs/) |
+| 4 | HLD do sistema de hoje, com links para as ADRs vigentes | [docs/HLD.md](docs/HLD.md) |
+| 5 | C4 de hoje: contexto, containers e componentes da aplicação | [docs/c4/horalis-c1.puml](docs/c4/horalis-c1.puml), [horalis-c2.puml](docs/c4/horalis-c2.puml), [horalis-c3.puml](docs/c4/horalis-c3.puml) |
+| 6 | Bastidores: mapeamento de 28 candidatos, diário de erros da IA, script de verificação | [_mapeamento.md](docs/adrs/_mapeamento.md), [_diario.md](docs/adrs/_diario.md), [_verificacao.py](docs/adrs/_verificacao.py) |
 
-## Objetivo
+Para conferir a entrega como o avaliador:
 
-Ao final, o seu fork do repositório base precisa ter:
-
-- as ADRs das decisões arquiteturais da Horalis, de 2019 a 2025, com ciclo de vida e evidências;
-- um índice dessas ADRs com a linha do tempo, o grafo de relações e a lista do que você avaliou e concluiu que não pedia ADR;
-- o HLD do sistema como ele está hoje;
-- os diagramas C4 dos níveis 1 a 3, também do sistema de hoje;
-- um README contando como você conduziu a IA nesse trabalho.
-
-## O repositório base
-
-O repositório base é https://github.com/devfullcycle/mba-ia-desafio-arqueologia-de-decisoes. Faça um fork público e clone o fork completo: o histórico de commits é material de trabalho, não detalhe.
-
-O que você recebe:
-
-- O código da Horalis: um monólito em PHP 8.2 com Laravel 10, com painel em Blade e uma API versionada para o app do paciente. O app em si não está no repositório.
-- O `docker-compose.yml` do ambiente de desenvolvimento.
-- O histórico do git, de abril de 2019 a novembro de 2025, com commits de seis pessoas.
-- `docs/ARQUITETURA.md`, o documento de arquitetura escrito pelo CTO em 2019.
-- `docs/postmortems/`, com o postmortem de um incidente de 2022.
-- `contexto/`, com o que a tech lead exportou em 2026: duas atas, um e-mail e o histórico de dois canais do Slack. O `LEIA-ME.md` dessa pasta explica o que entrou e o que se perdeu; comece por ele.
-
-Neste enunciado, rastros são os arquivos de `contexto/`, o `docs/ARQUITETURA.md` e o `docs/postmortems/`. Código, histórico e rastros são as suas fontes.
-
-Rodar a aplicação não é requisito, e nenhum critério depende disso, mas ajuda a confirmar o que o código diz. Com Docker e Docker Compose:
-
-```
-cp .env.example .env
-docker compose up -d --build
+```bash
+git merge-base --is-ancestor 683762f main && echo ok-ancestral
+git diff --stat 683762f main -- . ':!docs/adrs' ':!docs/HLD.md' ':!docs/c4' ':!README.md'   # vazio
+python -I docs/adrs/_verificacao.py . mermaid    # ADRs: nome, numeração, datas, status, seções, relações, hashes, caminhos e Mermaid
+java -jar plantuml.jar -checkonly "docs/c4/*.puml"; echo $?   # 0
 ```
 
-Na primeira subida, o contêiner da aplicação roda as migrations e o seed sozinho. O painel abre em http://localhost:8080, com o usuário `recepcao@bem-estar.test` e a senha `password`.
+## Ferramentas de IA e o papel de cada uma
 
-## IA e ferramentas
+| Ferramenta | Papel |
+|---|---|
+| **Claude Code** (modelo Claude Opus 5.5, extensão do VS Code) | Agente principal. Leu os rastros, minerou o `git log`/`git show`, leu o código do HEAD, redigiu mapeamento, ADRs, índice, HLD, C4 e este README, e rodou os comandos de verificação e de git. Trabalhou em modo plano (plano aprovado antes de qualquer escrita) e depois em modo automático, fase a fase. |
+| **Instruções de projeto** (arquivos AGENTS.md e CLAUDE.md, locais, não versionados) | Deixaram fixas, para toda sessão, as regras do enunciado: onde pode escrever, formato MADR, status em inglês, `Needs Input`, conferência de hash/caminho, sem reescrever histórico. |
+| **Skills locais** do Claude Code | `architecture-decision-records` (estrutura e ciclo de vida de ADR) e `writing-design-docs` (tabela de fatos com fonte, escopo no cabeçalho), adaptadas: o formato que vale é o do enunciado, e o HLD descreve o estado atual em vez de propor. |
+| **Scripts gerados pela IA e revisados** | [`docs/adrs/_verificacao.py`](docs/adrs/_verificacao.py): gate rodado antes de **cada** commit (hash com `git cat-file -e`, caminho com `git log main --`, data citada, status, seções, relações bidirecionais, Mermaid igual aos metadados). |
+| **PlantUML** (jar oficial, local, fora do repositório) | `-checkonly` depois de cada nível do C4 e renderização PNG local para revisão visual. Nada foi enviado a serviços externos de renderização. |
+| **GitHub CLI** (`gh`) | Um PR por fase no fork (`--repo` explícito), sem commit direto na `main`. |
 
-A escolha de ferramentas é livre: Claude Code, Cursor, Copilot, Gemini, ChatGPT ou qualquer combinação. Os plugins de ADRs e de diagramas que o professor usou no curso estão em https://github.com/devfullcycle/claude-mkt-place e são um bom ponto de partida. O seu papel é o de quem conduz: decidir o que investigar, escrever os prompts e conferir cada afirmação da IA contra as fontes antes de aceitá-la.
+Não usei os plugins do marketplace do curso (`adrs-management`, `diagrams-generator`). O formato deles (status traduzidos, outra data,
+sem commits) exigiria reescrever tudo, então foi mais seguro escrever no formato pedido desde o início, com o gate validando.
 
-## Requisitos
+## Como o trabalho foi organizado
 
-### 1. ADRs reconstruídas
+A investigação seguiu a ordem de força das fontes: primeiro o que diz **por quê**, depois o que **prova**.
 
-Conceitos do curso: estrutura clássica e MADR, status, metadados de relação e boas práticas (capítulo 5, aulas 2 a 5); quando usar, quando é opcional e quando não usar ADR, com a regra dos 3 Es (capítulo 5, aulas 6 a 8); mapeamento de legado, Needs Input e linkagem (capítulo 5, aulas 9 a 12).
+1. **Rastros primeiro** (`contexto/LEIA-ME.md`, as duas atas, o e-mail da DPO, os dois canais do Slack, `docs/ARQUITETURA.md` e o
+   postmortem), para saber quais decisões têm discussão registrada e onde as fontes discordam.
+2. **Histórico**: os 163 commits com `git log --date=short`; `git show --stat` em cada commit candidato; diffs de `docker-compose.yml`,
+   `config/*.php`, migrations, `composer.json` e reverts. Os corpos das mensagens de commit foram conferidos: só os reverts têm texto,
+   então o porquê não está no git.
+3. **Código do HEAD**: tenancy, lembretes, API, anexos, criptografia, configuração e infraestrutura de dev.
+4. **Mapeamento** de 28 candidatos com data, hashes, arquivos, rastro e o que as fontes dizem do porquê ([_mapeamento.md](docs/adrs/_mapeamento.md)).
+5. **Triagem pelos 3 Es**: 16 viraram ADR, 12 ficaram de fora com justificativa. Relações (supersedes, amends, depends on, relates to) e
+   divergências definidas antes de escrever.
+6. **ADRs**, um commit por ADR ou por par ligado por supersedes/amends, cada um depois do gate passar.
+7. **Índice**: tabela, linha do tempo, Mermaid conferido por script contra os metadados, descartados.
+8. **HLD** a partir do código do HEAD, com a fonte marcada em cada afirmação ([código], [compose] ou [rastro]).
+9. **C4** nível a nível, com `-checkonly` e renderização local depois de cada um.
+10. **README** e conferência final.
 
-Encontre as decisões arquiteturais que moldaram a Horalis e registre cada uma como ADR, no formato MADR, diretamente em `docs/adrs/`. Ao final, isto precisa ser verdade:
+Fluxo de git: uma branch por fase (docs/fase-1-mapeamento, docs/fase-3-adrs, docs/fase-4-indice, docs/fase-5-hld, docs/fase-6-c4,
+docs/fase-7-readme), commits atômicos com o gate passando, PR para a `main` do fork e merge com merge commit. O histórico do base ficou intacto.
 
-- Cada ADR trata de uma única decisão e segue o padrão de nome `ADR-NNN-titulo-em-kebab-case.md`, com numeração a partir de 001, sem buracos, na ordem cronológica das decisões.
-- Os metadados trazem status e data (AAAA-MM-DD), com os status do curso: Proposed, Accepted, Rejected, Deprecated ou Superseded. Quando houver relação com outra ADR, ela aparece com os termos supersedes, superseded by, amends, amended by, depends on ou relates to, e com link.
-- A data é a da decisão, sustentada por um commit ou rastro citado na própria ADR.
-- O corpo tem contexto, opções consideradas, decisão e consequências positivas e negativas, com títulos em português ou com os nomes de seção do MADR.
-- Cada ADR cita as evidências em que se apoia: pelo menos um commit (hash) e um arquivo do repositório e, quando houver, os rastros de onde saiu o porquê.
-- Motivos, alternativas e consequências vêm das fontes. O que as fontes não respondem fica marcado como Needs Input, dizendo o que falta saber.
-- Quando as fontes divergem sobre o motivo de uma decisão, a ADR registra a divergência e diz qual fonte adotou e por quê.
-- O conjunto tem entre 8 e 16 ADRs.
+### Decisões de método que valem registrar
 
-Artefatos intermediários, como mapeamentos e rascunhos, podem ficar dentro de `docs/adrs/`. Só os arquivos no padrão de nome das ADRs, diretamente na pasta, são avaliados como ADR.
+- **Data da ADR = primeiro registro da decisão citado na própria ADR**, nunca depois do último commit que a implementa. Por isso as ADR-001 e
+  002 têm a data do primeiro commit (2019-04-01), e não a da ata (2019-04-02); ver o erro E5 abaixo.
+- **Uma decisão por ADR**: a interface de canal (ADR-007) e a escolha do SMS/Twilio (ADR-008) nasceram na mesma conversa, mas uma sobrevive à
+  outra (a ADR-016 emenda a 008 e reaproveita a 007).
+- **Divergência registrada, não resolvida em silêncio**: o motivo da unificação de schemas (ata de 2022-05-20: deploy; Slack de 2023-10-17:
+  economia de RDS) está na ADR-014, com a escolha da ata justificada.
+- **`Needs Input` onde não há fonte**: o porquê do PostgreSQL (ADR-002), da VPS (ADR-004) e da AWS (ADR-011), entre outros.
 
-### 2. Índice e linha do tempo
+## Prompts
 
-Conceitos do curso: linkagem e linha do tempo das ADRs (capítulo 5, aula 12), regra dos 3 Es (capítulo 5, aula 8) e diagramas Mermaid (capítulo 4, aulas 9 a 13).
+O primeiro prompt, que escrevi para abrir o trabalho em modo plano:
 
-Crie `docs/adrs/README.md` como porta de entrada das decisões. Ele traz a linha do tempo de todas as ADRs, um diagrama Mermaid com as relações entre elas e a lista dos candidatos que você avaliou e concluiu que não pediam ADR. É nessa lista que o seu julgamento aparece: cada item explica, pela regra dos 3 Es (a decisão precisa ser estrutural, evidente e estável), por que ficou de fora.
-
-### 3. HLD do estado atual
-
-Conceitos do curso: High Level Design, seções típicas e exemplo (capítulo 3, aulas 3 a 5).
-
-Escreva `docs/HLD.md` com o retrato da Horalis como ela está no HEAD do repositório, conferido no código. Ele cobre as seções que o curso apresenta para um HLD: objetivo técnico, arquitetura geral, componentes, fluxo de requisição, modelo de dados, interfaces públicas, escalabilidade, segurança, observabilidade e riscos. Quando o HLD descrever uma escolha que tem ADR vigente, ele linka essa ADR.
-
-### 4. C4 do estado atual
-
-Conceitos do curso: modelo C4 nos níveis C1, C2 e C3 e geração com PlantUML (capítulo 4, aulas 2 a 8).
-
-Crie em `docs/c4/` os diagramas dos níveis 1 (contexto), 2 (containers) e 3 (componentes do container da aplicação), um arquivo PlantUML por nível, com a biblioteca C4 do PlantUML e o nível no nome do arquivo (ex.: `horalis-c1.puml`). No C2, cada relação diz a tecnologia ou o protocolo usado. Os três retratam o mesmo sistema do HLD: o de hoje.
-
-### 5. README do processo
-
-Conceitos do curso: documentação como contexto e ativo na era da IA (capítulo 2, aula 1) e o uso de prompts e agentes ao longo da disciplina.
-
-Substitua o `README.md` da raiz, que hoje contém este enunciado, pela história do seu trabalho: quais ferramentas de IA você usou e para quê, como organizou a investigação, os prompts que escreveu ou adaptou, os momentos em que a IA errou e você percebeu, e como navegar a entrega. Você pode manter um link para o enunciado original.
-
-## Restrições
-
-- Todo o seu trabalho fica em `docs/adrs/`, `docs/HLD.md`, `docs/c4/` e `README.md`. O código, a configuração, os testes e os rastros ficam como estão. Se uma fonte parecer errada ou incompleta, registre isso na ADR ou no HLD em vez de corrigi-la.
-- O histórico do base fica intacto: nada de rebase, squash ou force push sobre ele. Os seus commits entram por cima, e todo hash que você citar precisa existir no seu fork.
-- As ADRs registram o que foi decidido e por quê. Não registram decisões novas nem a sua opinião sobre as antigas. Riscos e problemas que você enxergar vão para a seção de riscos do HLD.
-
-## Fora de escopo
-
-- PRD, RFC, FDD e LLD.
-- O nível 4 do C4 (código).
-- Engineering guidelines.
-- Qualquer mecanismo para manter a documentação atualizada automaticamente.
-- Corrigir bugs ou refatorar o código, mesmo que você encontre problemas.
-- O funcionamento interno do app mobile, que só existe aqui como cliente da API.
-
-## Critérios de aceite
-
-Todos são obrigatórios. Parte deles é conferida contra uma lista interna do avaliador, montada a partir das fontes. Essa lista não é divulgada, porque encontrar o que ela contém é o desafio.
-
-### ADRs
-
-☐ `docs/adrs/` tem, diretamente na pasta, entre 8 e 16 arquivos no padrão `ADR-NNN-titulo-em-kebab-case.md`, numerados a partir de 001 sem buracos, e a numeração segue a ordem das datas registradas (decisões do mesmo dia podem vir em qualquer ordem).
-
-☐ Cada ADR tem status e data (AAAA-MM-DD) nos metadados, com os status do curso, e as seções de contexto, opções consideradas, decisão e consequências positivas e negativas.
-
-☐ Cada ADR trata de uma única decisão. Uma ADR que junta duas decisões da lista do avaliador conta como uma só na cobertura.
-
-☐ Cada ADR cita pelo menos um hash de commit e um caminho de arquivo. Todo hash citado existe no fork (`git cat-file -e <hash>` termina sem erro), e todo caminho citado existe no HEAD ou em algum commit da `main` (`git log main --oneline -- <caminho>` não volta vazio).
-
-☐ A data de cada ADR coincide com a data de um commit ou de um rastro citado nela e cai na janela da decisão na lista do avaliador, que vai do primeiro registro dela nas fontes (discussão ou commit, o que vier antes) até o último commit que a implementa.
-
-☐ O conjunto cobre pelo menos 8 das decisões arquiteturais da lista do avaliador.
-
-☐ Nenhuma ADR, em nenhum status, registra um caso que os critérios do curso apontam como não sendo matéria de ADR. A lista do avaliador inclui os casos desse tipo presentes no histórico.
-
-☐ As relações de substituição, emenda e dependência que as fontes sustentam estão registradas, com link. Substituição e emenda aparecem nas duas ADRs de cada par, e a ADR substituída tem status Superseded.
-
-☐ Onde as fontes não respondem o porquê ou as alternativas de uma decisão, a ADR traz a marcação Needs Input em vez de uma resposta. A lista do avaliador inclui casos assim.
-
-☐ Onde as fontes divergem sobre o motivo de uma decisão, a ADR registra a divergência e justifica a fonte que adotou.
-
-### Índice (`docs/adrs/README.md`)
-
-☐ Lista todas as ADRs em ordem, com número, título, status, data e link.
-
-☐ Tem um diagrama Mermaid que renderiza no GitHub. Toda relação entre ADRs declarada nos metadados aparece no diagrama (uma seta por par basta), e nenhuma seta do diagrama deixa de existir nos metadados.
-
-☐ Lista pelo menos 4 candidatos avaliados que não viraram ADR, cada um com evidência (hash ou rastro) e a justificativa pela regra dos 3 Es.
-
-### HLD (`docs/HLD.md`)
-
-☐ Cobre objetivo técnico, arquitetura geral, componentes, fluxo de requisição, modelo de dados, interfaces públicas, escalabilidade, segurança, observabilidade e riscos.
-
-☐ Retrata o HEAD: nenhum mecanismo, componente ou tecnologia que deixou de existir aparece como atual, e nenhum container que existe hoje fica de fora.
-
-☐ Linka as ADRs vigentes das escolhas que descreve.
-
-### C4 (`docs/c4/`)
-
-☐ Tem um arquivo PlantUML para cada nível (1, 2 e 3), com o nível no nome, usando a biblioteca C4 do PlantUML (`!include <C4/...>` ou a inclusão equivalente do C4-PlantUML).
-
-☐ Os três compilam: `java -jar plantuml.jar -checkonly "docs/c4/*.puml"` termina com código 0.
-
-☐ O C1 mostra as pessoas e os sistemas externos com que a Horalis se relaciona hoje. O C2 mostra todos os containers que existem hoje, com a tecnologia de cada relação. O C3 mostra os componentes do container da aplicação. Nenhum dos três mostra o que deixou de existir.
-
-### README
-
-☐ Lista as ferramentas de IA usadas e o papel de cada uma.
-
-☐ Descreve como você organizou o trabalho: em que ordem investigou as fontes e produziu cada parte da entrega.
-
-☐ Mostra pelo menos 2 prompts que você escreveu ou adaptou, em blocos de código.
-
-☐ Descreve pelo menos 2 erros concretos da IA que você pegou, com a evidência que denunciou cada erro e a correção feita.
-
-☐ Explica onde está cada parte da entrega e a ordem sugerida de leitura.
-
-### Restrições
-
-☐ O último commit do repositório base é ancestral da `main` do fork: `git merge-base --is-ancestor <commit-do-base> main` termina com código 0.
-
-☐ Fora de `docs/adrs/`, `docs/HLD.md`, `docs/c4/` e `README.md`, nada mudou em relação ao base: o comando abaixo não lista nenhum arquivo.
-
-```
-git diff --stat <commit-do-base> main -- . ':!docs/adrs' ':!docs/HLD.md' ':!docs/c4' ':!README.md'
+```text
+crie um plano com prompt profissional de arquiteto de software deste DESAFIO.md que esta na raiz do projeto,
+seguindo o flxo de HLD e principalmente os criterios de aceite e entrega do desafio.
 ```
 
-## Fluxo do avaliador
+O prompt mestre, gerado no plano e adotado como regra para cada fase (a IA o reaplicava trocando `<FASE>` e `<FORMATO>`):
 
-**1.** Clone o fork completo (sem `--depth`) e confira os dois critérios de restrições.
+```text
+Você é um arquiteto de software sênior fazendo arqueologia de decisões num monólito
+Laravel 10 / PHP 8.2 (Horalis, SaaS de agendamento para clínicas, 2019–2025).
 
-**2.** Liste `docs/adrs/ADR-*.md`: quantidade dentro da faixa, numeração contínua e em ordem de data.
+Fontes, em ordem de força de prova:
+1. git log / git show  → prova O QUÊ e QUANDO (hash + data do commit).
+2. Código no HEAD      → prova COMO é hoje.
+3. Rastros (contexto/, docs/ARQUITETURA.md, docs/postmortems/) → sugerem o PORQUÊ;
+   são incompletos, escritos de memória e podem divergir entre si e do código.
 
-**3.** Em cada ADR, confira metadados, seções e data; extraia os hashes e caminhos citados e verifique cada um com os comandos do critério de evidências.
+Regras inegociáveis:
+- Toda afirmação vem com: hash curto, data AAAA-MM-DD, caminho do arquivo ou rastro (arquivo + data/linha).
+- Se o porquê, as alternativas ou as consequências não estiverem escritos numa fonte, escreva
+  literalmente "Needs Input: <o que falta saber>". Não deduza nem preencha com "boas práticas".
+- Se duas fontes divergirem sobre o motivo, cite as duas, diga qual adota e por quê
+  (critério: proximidade temporal, quem decidiu, registro formal > chat).
+- Uma decisão por ADR. Aplique a regra dos 3 Es (estrutural, evidente, estável): upgrade de
+  framework, bump de versão, formatador, tuning de config/infra e correções pontuais NÃO são ADR.
+- Não proponha mudanças nem opine sobre decisões antigas. Riscos vão só para o HLD.
+- Descreva o sistema como está no HEAD; o que deixou de existir é histórico, nunca "atual".
 
-**4.** Cruze o conjunto com a lista interna: cobertura mínima, casos que não pedem ADR, relações entre decisões, Needs Input onde as fontes não respondem e divergência registrada onde as fontes discordam.
-
-**5.** Abra `docs/adrs/README.md` no GitHub: lista completa, diagrama renderizado e coerente com os metadados, candidatos descartados justificados.
-
-**6.** Leia o `docs/HLD.md` contra a lista interna do estado atual e confira os links para as ADRs.
-
-**7.** Baixe o `plantuml.jar` das releases oficiais do PlantUML (exige Java), rode o `-checkonly` e leia os três níveis contra a mesma lista.
-
-**8.** Leia o `README.md`.
-
-Uma ADR com hash inexistente ou caminho inventado reprova o critério de evidências, por melhor que seja o texto. Neste desafio, o que não tem prova não conta.
-
-## Entrega
-
-Envie o link do seu fork público no GitHub, com tudo na branch `main`. Estrutura sugerida:
-
-```
-.
-├── README.md
-└── docs/
-    ├── adrs/
-    │   ├── README.md
-    │   └── ADR-001-....md
-    ├── HLD.md
-    └── c4/
-        ├── horalis-c1.puml
-        ├── horalis-c2.puml
-        └── horalis-c3.puml
+Tarefa desta fase: <FASE>.
+Saída: <FORMATO>. Ao final, liste cada hash e caminho citado para eu conferir.
 ```
 
-## Dicas finais
+A correção que escrevi ao revisar o plano, que definiu o fluxo de git de toda a entrega:
 
-Três tropeços não fazem parte do desafio, mas costumam travar. O primeiro é o clone raso: com `--depth`, o histórico some, e uma ferramenta de IA sem acesso ao terminal não lê o `git log` sozinha, então leve a saída até ela. O segundo são os plugins do professor. Eles rodam no Claude Code, onde se instalam com `/plugin install <plugin>@fullcycle-claude-marketplace`, mas por dentro são prompts e funcionam em outras ferramentas. O gerador de ADRs entrega um bom rascunho, mas fora do formato pedido aqui: em português, ele traduz os status e a marcação Needs Input, usa outro formato de data e não cita commits. O gerador de C4 parte de um FDD, documento que este repositório não tem; decida o que entregar a ele no lugar. O terceiro é deixar a compilação dos diagramas para o fim: rode o mesmo `-checkonly` do avaliador assim que o primeiro nível estiver pronto.
+```text
+cada step de faze é um commit atomico com gates passando, cada fase é uma branch com PR para branch main,
+não fazer commit ou push direto na main, não subir branchs, PR ou commit direto para o fork original
+repositorio fullcycle, subir PRs e commit somente parao repositorio fork rfaguiar. apos corrigir o que foi
+pedido esta aprovado e deve seguir para o auto mode.
+```
 
-Por último, a IA vai ser rápida e convincente. Toda vez que ela afirmar o porquê de uma decisão, pergunte de onde saiu. Se a resposta for um palpite, você acabou de achar um Needs Input.
+O modelo de ADR que a IA recebeu na fase 3, adaptado do MADR às regras do enunciado:
+
+```text
+# ADR-NNN: Título
+- Status: Accepted | Superseded | Rejected ...      (em inglês, nunca traduzir)
+- Data: AAAA-MM-DD                                  (data de um commit ou rastro citado em Evidências)
+- Decisores: (da fonte, ou Needs Input)
+- Relações: supersedes [ADR-00X](ADR-00X-....md) ... (substituição e emenda nos dois lados)
+## Contexto
+## Opções consideradas
+## Decisão
+## Consequências   (### Positivas / ### Negativas, só das fontes; o resto é Needs Input)
+## Divergência entre fontes   (quando houver)
+## Evidências   (commits: hash curto + data + assunto; arquivos; rastros)
+```
+
+## Erros da IA que foram pegos
+
+Todos estão no [diário](docs/adrs/_diario.md), registrados na hora (E1 a E9). Os mais relevantes:
+
+**1. Consequência deduzida apresentada como registrada (E7).** No rascunho da ADR-013, a IA escreveu que, com a criptografia, o CPF deixava
+de "servir para busca parcial". *Evidência:* nem o e-mail da DPO (`contexto/emails/2022-05-03-dpo-criptografia.md`) nem a ata de 2022-05-20
+falam disso; o e-mail diz só que "o CPF criptografado não pode ser pesquisado diretamente". *Correção:* a frase ficou restrita ao que a fonte
+diz. É exatamente o tipo de lacuna preenchida "com o que soa razoável" que o desafio pede para separar.
+
+**2. Data de ADR fora da janela da decisão (E5).** O plano datava a ADR do monólito pela ata do kickoff (2019-04-02). *Evidência:*
+`git log -1 --date=short c5c258b` e `92b00f0` mostram 2019-04-01. O projeto e a remoção do front-end ("vamos de blade puro") são de um dia
+antes da ata, então a data da ata cairia fora da janela que vai até o último commit de implementação. *Correção:* ADR-001 e 002 com 2019-04-01
+e o critério de data escrito no mapeamento.
+
+**3. Commit usado como prova do que ele não prova (E4).** O plano listava `d93c79b` ("scheduler em contêiner próprio") como evidência da
+migração para a AWS. *Evidência:* `git show d93c79b` altera só o `docker-compose.yml` de desenvolvimento. A saída da VPS aparece em `cad4e26`,
+que remove `scripts/deploy.sh` e `scripts/crontab`. *Correção:* a ADR-011 cita `cad4e26` e `69b2887`, e `d93c79b` aparece só como consequência.
+
+**4. Ajuste de configuração proposto como ADR (E3).** O plano tinha "sessão no Redis" como ADR própria. *Evidência:* `git show --stat 4e96d46`
+mostra 4 linhas de configuração, e o próprio Slack trata o assunto como detalhe ("sessão é só SESSION_DRIVER=redis"). *Correção:* foi para os
+descartados do índice (falha no E de estrutural) e entrou como contexto da ADR-012.
+
+**5. Diagrama afirmando um fluxo que não existe (E9).** O rascunho do C2 dizia que a aplicação web despacha jobs. *Evidência:*
+`grep -rn "dispatch" app` mostra um único despacho de job, em `app/Console/Commands/EnfileirarLembretes.php` (scheduler). Os listeners do
+evento de status são síncronos. *Correção:* a relação virou "Sessões do painel e cache".
+
+Também foram pegos: uma lista inicial de candidatos sem Postgres e sem a VPS, o que deixaria de fora a substituição VPS → AWS (E2); um papel
+inventado para o commit `4381c6b` (E6); caminhos abreviados no HLD que não existem no git (E8); e uma premissa errada sobre o `gh` e forks (E1).
+A maior parte foi pega pelo mesmo hábito: perguntar "de onde saiu?" e rodar `git show` ou o gate antes de aceitar.
+
+## Restrições respeitadas
+
+- Só foram escritos `docs/adrs/`, `docs/HLD.md`, `docs/c4/` e este `README.md`; código, configuração, testes e rastros estão como no base.
+- O último commit do base (`683762f`) é ancestral da `main`; nada de rebase, squash ou force push.
+- Onde uma fonte parece errada ou desatualizada (por exemplo, `docs/ARQUITETURA.md`), isso está registrado no HLD (seção 11) e nas ADRs, sem
+  corrigir a fonte.
