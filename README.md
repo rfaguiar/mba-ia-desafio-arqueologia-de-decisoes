@@ -17,7 +17,7 @@ Enunciado original do desafio: [README do repositório base](https://github.com/
 | 3 | As 16 ADRs, em ordem cronológica (comece pelas que o grafo liga: 003 → 014, 004 → 011, 005 → 006, 008 → 016) | [docs/adrs/](docs/adrs/) |
 | 4 | HLD do sistema de hoje, com links para as ADRs vigentes | [docs/HLD.md](docs/HLD.md) |
 | 5 | C4 de hoje: contexto, containers e componentes da aplicação | [docs/c4/horalis-c1.puml](docs/c4/horalis-c1.puml), [horalis-c2.puml](docs/c4/horalis-c2.puml), [horalis-c3.puml](docs/c4/horalis-c3.puml) |
-| 6 | Bastidores: mapeamento de 28 candidatos, diário de erros da IA, script de verificação | [_mapeamento.md](docs/adrs/_mapeamento.md), [_diario.md](docs/adrs/_diario.md), [_verificacao.py](docs/adrs/_verificacao.py) |
+| 6 | Bastidores: mapeamento de 30 candidatos, diário de erros da IA, script de verificação | [_mapeamento.md](docs/adrs/_mapeamento.md), [_diario.md](docs/adrs/_diario.md), [_verificacao.py](docs/adrs/_verificacao.py) |
 
 Para conferir a entrega como o avaliador:
 
@@ -52,8 +52,8 @@ A investigação seguiu a ordem de força das fontes: primeiro o que diz **por q
    `config/*.php`, migrations, `composer.json` e reverts. Os corpos das mensagens de commit foram conferidos: só os reverts têm texto,
    então o porquê não está no git.
 3. **Código do HEAD**: tenancy, lembretes, API, anexos, criptografia, configuração e infraestrutura de dev.
-4. **Mapeamento** de 28 candidatos com data, hashes, arquivos, rastro e o que as fontes dizem do porquê ([_mapeamento.md](docs/adrs/_mapeamento.md)).
-5. **Triagem pelos 3 Es**: 16 viraram ADR, 12 ficaram de fora com justificativa. Relações (supersedes, amends, depends on, relates to) e
+4. **Mapeamento** de 30 candidatos (os dois últimos incluídos na auditoria final) com data, hashes, arquivos, rastro e o que as fontes dizem do porquê ([_mapeamento.md](docs/adrs/_mapeamento.md)).
+5. **Triagem pelos 3 Es**: 16 viraram ADR, 14 ficaram de fora com justificativa. Relações (supersedes, amends, depends on, relates to) e
    divergências definidas antes de escrever.
 6. **ADRs**, um commit por ADR ou por par ligado por supersedes/amends, cada um depois do gate passar.
 7. **Índice**: tabela, linha do tempo, Mermaid conferido por script contra os metadados, descartados.

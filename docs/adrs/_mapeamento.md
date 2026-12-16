@@ -100,3 +100,5 @@ Divergências a registrar:
 | C26 Extração do serviço de disponibilidade | `e3b2252`, `8cd4f7d` | Estrutural | refatoração interna sem efeito fora do módulo |
 | C27 GraphQL e microsserviço de agenda (planos de 2019) | `dd800dc`; `docs/ARQUITETURA.md` | Evidente, Estável | intenção sem nenhum commit que a implemente; o caminho real está nas ADR-001 e 009 |
 | C28 Janela de deploy e congelamentos | `a3612e0`; postmortem 2022-04-12 | Estrutural | regra de processo, não de arquitetura |
+| C29 Versionar o `composer.lock` | `40d1dc9`; slack 2023-07-05 | Estrutural | gestão de dependências (incluído na auditoria final) |
+| C30 Convenção de nome de branch | slack 2021-07-14 | Estrutural, Estável | convenção de equipe pouco seguida (incluído na auditoria final) |
