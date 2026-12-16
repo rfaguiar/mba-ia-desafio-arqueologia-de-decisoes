@@ -115,12 +115,12 @@ sequenceDiagram
     participant DB as PostgreSQL
     App->>N: POST /api/v1/auth/token {email, senha, clinica}
     N->>L: FastCGI
-    L->>DB: tenant por slug; paciente por e-mail (escopo do tenant)
+    L->>DB: tenant por slug, depois paciente por e-mail (escopo do tenant)
     L-->>App: 201 {token Bearer}
     App->>N: POST /api/v1/agendamentos (Authorization: Bearer)
     N->>L: FastCGI
     Note over L: throttle 60/min · auth:sanctum (token em personal_access_tokens) · tenant = paciente.tenant_id
-    L->>DB: transação; profissional com lockForUpdate; conflita()? horariosLivres()?
+    L->>DB: transação com lockForUpdate no profissional, checa conflita() e horariosLivres()
     alt horário ocupado
         L-->>App: 409
     else fora da agenda
@@ -197,7 +197,8 @@ Todas as rotas da API passam por `throttle:api` (60 por minuto por usuário ou I
 ### 6.2 Painel (`routes/web.php`)
 
 `/login`, `/logout`, `/agenda`, `/agendamentos/novo`, `POST /agendamentos`, `PATCH /agendamentos/{id}/status`, anexos, `/pacientes`
-(lista, busca por CPF, ficha, cadastro), `/profissionais`, `/lista-espera`. Tudo, exceto o login, exige `auth` e `tenant`.
+(lista, busca por CPF, ficha, cadastro), `/profissionais`, `/lista-espera`. Tudo exige `auth` e `tenant`, exceto o login (só `guest`)
+e o logout (só `auth`).
 
 ### 6.3 Operação
 

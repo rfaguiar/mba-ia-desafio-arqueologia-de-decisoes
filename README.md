@@ -17,7 +17,7 @@ Enunciado original do desafio: [README do repositório base](https://github.com/
 | 3 | As 16 ADRs, em ordem cronológica (comece pelas que o grafo liga: 003 → 014, 004 → 011, 005 → 006, 008 → 016) | [docs/adrs/](docs/adrs/) |
 | 4 | HLD do sistema de hoje, com links para as ADRs vigentes | [docs/HLD.md](docs/HLD.md) |
 | 5 | C4 de hoje: contexto, containers e componentes da aplicação | [docs/c4/horalis-c1.puml](docs/c4/horalis-c1.puml), [horalis-c2.puml](docs/c4/horalis-c2.puml), [horalis-c3.puml](docs/c4/horalis-c3.puml) |
-| 6 | Bastidores: mapeamento de 28 candidatos, diário de erros da IA, script de verificação | [_mapeamento.md](docs/adrs/_mapeamento.md), [_diario.md](docs/adrs/_diario.md), [_verificacao.py](docs/adrs/_verificacao.py) |
+| 6 | Bastidores: mapeamento de 30 candidatos, diário de erros da IA, script de verificação | [_mapeamento.md](docs/adrs/_mapeamento.md), [_diario.md](docs/adrs/_diario.md), [_verificacao.py](docs/adrs/_verificacao.py) |
 
 Para conferir a entrega como o avaliador:
 
@@ -52,8 +52,8 @@ A investigação seguiu a ordem de força das fontes: primeiro o que diz **por q
    `config/*.php`, migrations, `composer.json` e reverts. Os corpos das mensagens de commit foram conferidos: só os reverts têm texto,
    então o porquê não está no git.
 3. **Código do HEAD**: tenancy, lembretes, API, anexos, criptografia, configuração e infraestrutura de dev.
-4. **Mapeamento** de 28 candidatos com data, hashes, arquivos, rastro e o que as fontes dizem do porquê ([_mapeamento.md](docs/adrs/_mapeamento.md)).
-5. **Triagem pelos 3 Es**: 16 viraram ADR, 12 ficaram de fora com justificativa. Relações (supersedes, amends, depends on, relates to) e
+4. **Mapeamento** de 30 candidatos (os dois últimos incluídos na auditoria final) com data, hashes, arquivos, rastro e o que as fontes dizem do porquê ([_mapeamento.md](docs/adrs/_mapeamento.md)).
+5. **Triagem pelos 3 Es**: 16 viraram ADR, 14 ficaram de fora com justificativa. Relações (supersedes, amends, depends on, relates to) e
    divergências definidas antes de escrever.
 6. **ADRs**, um commit por ADR ou por par ligado por supersedes/amends, cada um depois do gate passar.
 7. **Índice**: tabela, linha do tempo, Mermaid conferido por script contra os metadados, descartados.
@@ -137,7 +137,7 @@ O modelo de ADR que a IA recebeu na fase 3, adaptado do MADR às regras do enunc
 
 ## Erros da IA que foram pegos
 
-Todos estão no [diário](docs/adrs/_diario.md), registrados na hora (E1 a E9). Os mais relevantes:
+Todos estão no [diário](docs/adrs/_diario.md), registrados na hora (E1 a E10). Os mais relevantes:
 
 **1. Consequência deduzida apresentada como registrada (E7).** No rascunho da ADR-013, a IA escreveu que, com a criptografia, o CPF deixava
 de "servir para busca parcial". *Evidência:* nem o e-mail da DPO (`contexto/emails/2022-05-03-dpo-criptografia.md`) nem a ata de 2022-05-20
@@ -161,8 +161,15 @@ descartados do índice (falha no E de estrutural) e entrou como contexto da ADR-
 `grep -rn "dispatch" app` mostra um único despacho de job, em `app/Console/Commands/EnfileirarLembretes.php` (scheduler). Os listeners do
 evento de status são síncronos. *Correção:* a relação virou "Sessões do painel e cache".
 
+**6. A IA "corrigiu" o que estava certo (E1).** O plano dizia que o repositório é um fork e que `gh pr create` sem `--repo` abriria o PR
+no devfullcycle. Na fase 0, a IA filtrou a saída do `gh` por um campo que não existe (`.parent.nameWithOwner`), recebeu vazio e registrou o
+plano como errado. *Evidência:* na auditoria final, `gh api repos/rfaguiar/mba-ia-desafio-arqueologia-de-decisoes -q .parent.full_name`
+voltou "devfullcycle/mba-ia-desafio-arqueologia-de-decisoes". *Correção:* o registro foi reescrito; o `--repo` explícito, mantido por
+precaução em todos os PRs, era de fato necessário. Uma correção da IA também precisa de prova.
+
 Também foram pegos: uma lista inicial de candidatos sem Postgres e sem a VPS, o que deixaria de fora a substituição VPS → AWS (E2); um papel
-inventado para o commit `4381c6b` (E6); caminhos abreviados no HLD que não existem no git (E8); e uma premissa errada sobre o `gh` e forks (E1).
+inventado para o commit `4381c6b` (E6); caminhos abreviados no HLD que não existem no git (E8); e um diagrama de sequência do HLD que não
+renderizava por causa de `;` nas mensagens, achado só ao renderizar localmente na auditoria final (E10).
 A maior parte foi pega pelo mesmo hábito: perguntar "de onde saiu?" e rodar `git show` ou o gate antes de aceitar.
 
 ## Restrições respeitadas

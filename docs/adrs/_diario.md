@@ -8,14 +8,18 @@ Formato: o que a IA afirmou → evidência que desmentiu → correção.
 
 ---
 
-## E1. "Num fork, o `gh` abre o PR no repositório pai por padrão" (fase 0, plano)
+## E1. A IA "corrigiu" uma premissa que estava certa (fase 0; revisado na auditoria final)
 
-- **Afirmação da IA:** no plano, a IA afirmou que o repositório rfaguiar/mba-ia-desafio-arqueologia-de-decisoes é um
-  fork do GitHub e que, por isso, `gh pr create` abriria o PR no `devfullcycle`.
-- **Evidência:** `gh repo view --json parent` voltou com `parent` vazio:
-  para o GitHub, o repositório não tem um pai ligado.
-- **Correção:** a regra de segurança continua (todo `gh pr create` leva `--repo rfaguiar/...` explícito, e a URL do PR é conferida),
-  mas a justificativa do plano estava errada. Lição: até afirmação sobre ferramenta precisa ser checada.
+- **Afirmação original (correta):** no plano, a IA afirmou que o repositório rfaguiar/mba-ia-desafio-arqueologia-de-decisoes é um fork
+  do GitHub e que, por isso, `gh pr create` sem `--repo` abriria o PR no repositório pai (devfullcycle).
+- **O erro:** na fase 0, a IA rodou `gh repo view --json parent` com o filtro `.parent.nameWithOwner`, recebeu uma string vazia e concluiu
+  que o repositório "não tem um pai ligado". Registrou isso aqui como um erro do plano.
+- **Evidência que desmentiu a "correção":** na auditoria final, `gh repo view --json isFork` voltou `true` e
+  `gh api repos/rfaguiar/mba-ia-desafio-arqueologia-de-decisoes -q .parent.full_name` voltou "devfullcycle/mba-ia-desafio-arqueologia-de-decisoes".
+  O objeto `parent` do `gh repo view` não tem o campo `nameWithOwner` (tem `owner.login` e `name`), então a string vazia era do filtro,
+  não do GitHub.
+- **Correção:** este registro foi reescrito. A regra do plano estava certa e foi seguida em todos os PRs (`--repo` explícito e URL conferida).
+  Lição: uma "correção" feita pela IA também precisa ser conferida; uma saída vazia é falta de dado, não evidência.
 
 ## E2. Lista inicial de candidatos sem Postgres e sem a VPS (fase 1)
 
@@ -83,3 +87,14 @@ Formato: o que a IA afirmou → evidência que desmentiu → correção.
 - **Evidência:** `grep -rn "dispatch" app` mostra um único despacho de job, em `app/Console/Commands/EnfileirarLembretes.php`, que roda
   no scheduler. O outro `dispatch` é do evento `AgendamentoStatusAlterado`, cujos listeners são síncronos (não implementam `ShouldQueue`).
 - **Correção:** a relação virou "Sessões do painel e cache". O despacho de jobs ficou só na relação scheduler → Redis.
+
+## E10. Diagrama de sequência do HLD que não renderizava (auditoria final)
+
+- **Afirmação da IA:** o HLD foi entregue dizendo que todos os diagramas Mermaid eram de sintaxe padrão. A renderização no GitHub tinha
+  ficado como "não verificada".
+- **Evidência:** na auditoria, cada bloco Mermaid foi extraído e renderizado com o mermaid-cli local. O diagrama de sequência da seção 4.2
+  falhou com `Parse error on line 8`: no Mermaid, `;` separa comandos, e as mensagens "tenant por slug; paciente por e-mail" e
+  "transação; profissional com lockForUpdate; ..." eram cortadas no meio. O grafo do índice e os outros dois diagramas do HLD renderizaram.
+- **Correção:** as mensagens foram reescritas sem `;`, e o diagrama foi renderizado de novo sem erro. Lição: "sintaxe padrão" não substitui
+  renderizar.
+
