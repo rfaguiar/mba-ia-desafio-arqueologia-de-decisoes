@@ -1,0 +1,71 @@
+@startuml horalis-c3
+' C4 nível 3 (componentes) do container "Aplicação web" (Laravel) da Horalis, no HEAD.
+' O mesmo código roda nos containers worker (queue:work) e scheduler (schedule:work); por isso o job e o comando
+' de lembretes aparecem aqui, acionados por esses containers. Ver docs/HLD.md, seção 3.
+!include <C4/C4_Component>
+
+LAYOUT_WITH_LEGEND()
+
+title Horalis - C3: Componentes da aplicação Laravel (estado atual)
+
+Person(equipe, "Equipe da clínica", "Navegador.")
+System_Ext(app_movel, "App do paciente", "Cliente da API /api/v1.")
+Container(nginx, "Servidor web", "nginx 1.27", "Repassa PHP via FastCGI.")
+Container(scheduler, "Scheduler", "Laravel schedule:work", "Dispara lembretes:enfileirar a cada 10 min.")
+Container(worker, "Worker de filas", "Laravel queue:work", "Executa os jobs da fila notificacoes.")
+ContainerDb(postgres, "Banco de dados", "PostgreSQL 16", "Schema único com tenant_id.")
+ContainerDb(redis, "Fila, cache e sessão", "Redis 7.2", "")
+ContainerDb(s3, "Armazenamento de anexos", "Amazon S3 / s3mock", "Bucket privado.")
+System_Ext(whatsapp, "WhatsApp Cloud API (Meta)", "")
+System_Ext(twilio, "Twilio", "")
+System_Ext(sentry, "Sentry", "")
+
+Container_Boundary(app, "Aplicação web (PHP 8.2-FPM, Laravel 10)") {
+    Component(web_ctrl, "Controllers do painel", "Laravel Controllers + Blade", "Agenda, agendamentos e status, pacientes (busca por CPF), profissionais, lista de espera, anexos, login.")
+    Component(api_ctrl, "Controllers da API v1", "Laravel Controllers + API Resources", "POST auth/token; horários livres; listar, marcar/reagendar e cancelar agendamentos.")
+    Component(auth, "Autenticação", "Sessão (web) e Laravel Sanctum (api)", "Login da equipe por sessão; token opaco por dispositivo para o paciente; throttle 60/min na API.")
+    Component(tenant_mw, "IdentificarTenant + TenantContext", "Middleware 'tenant'", "Define a clínica da requisição pelo tenant_id do usuário ou do paciente dono do token.")
+    Component(tenant_scope, "BelongsToTenant + TenantScope", "Escopo global Eloquent", "Filtra toda consulta por tenant_id e o preenche na criação.")
+    Component(disp, "Disponibilidade", "Serviço (app/Agenda)", "Horários livres, conflitos, bloqueios e feriados.")
+    Component(anexos, "ArmazenamentoAnexos", "Serviço (app/Anexos)", "Grava no disco s3 e gera URL temporária de 10 min.")
+    Component(models, "Models Eloquent", "Eloquent ORM", "Tenant, User, Profissional, Servico, Disponibilidade, Bloqueio, Paciente, Agendamento, Anexo, ListaEspera.")
+    Component(cripto, "Criptografia de campo", "Cast encrypted + HashCpf (HMAC-SHA256)", "cpf e notas_clinicas cifrados; cpf_hash para busca.")
+    Component(eventos, "Eventos de status", "AgendamentoStatusAlterado + listeners síncronos", "RegistrarMudancaDeStatus (log) e AvisarListaEspera (marca avisado_em).")
+    Component(enfileirar, "lembretes:enfileirar", "Artisan command", "Por clínica, no fuso dela, seleciona agendamentos das próximas 24 h; trava no cache; despacha um job por agendamento.")
+    Component(job, "EnviarLembreteAgendamento", "Job (fila notificacoes)", "3 tentativas, timeout de 30 s, backoff de 30/120/300 s; grava lembrete_enviado_em.")
+    Component(canais, "Canais de lembrete", "CanalLembrete, FabricaDeCanais, CanalComFallback", "Cadeia WhatsAppCloud > SmsTwilio (LogCanal em dev).")
+    Component(erros, "Handler de exceções", "Sentry Laravel SDK", "Captura exceções não tratadas.")
+}
+
+Rel(equipe, nginx, "Usa o painel", "HTTPS")
+Rel(app_movel, nginx, "Chama a API v1", "HTTPS, JSON")
+Rel(nginx, web_ctrl, "Rotas web", "FastCGI")
+Rel(nginx, api_ctrl, "Rotas /api/v1", "FastCGI")
+Rel(web_ctrl, auth, "Exige login", "middleware auth")
+Rel(api_ctrl, auth, "Exige token", "middleware auth:sanctum")
+Rel(auth, redis, "Sessão do painel", "RESP")
+Rel(web_ctrl, tenant_mw, "Passa por", "middleware tenant")
+Rel(api_ctrl, tenant_mw, "Passa por", "middleware tenant")
+Rel(tenant_mw, tenant_scope, "Fornece o tenant atual", "TenantContext")
+Rel(web_ctrl, disp, "Agenda e conflitos")
+Rel(api_ctrl, disp, "Horários livres e conflitos")
+Rel(web_ctrl, anexos, "Upload e download")
+Rel(anexos, s3, "put / temporaryUrl", "HTTPS, API S3")
+Rel(web_ctrl, models, "Lê e grava")
+Rel(api_ctrl, models, "Lê e grava")
+Rel(disp, models, "Consulta")
+Rel(models, tenant_scope, "Aplica escopo")
+Rel(models, cripto, "Cifra e decifra campos")
+Rel(models, eventos, "Dispara ao mudar status", "evento síncrono")
+Rel(models, postgres, "SQL", "PDO pgsql")
+Rel(scheduler, enfileirar, "Executa a cada 10 min", "schedule:work")
+Rel(enfileirar, models, "Seleciona agendamentos por clínica")
+Rel(enfileirar, redis, "Trava e enfileira", "RESP")
+Rel(worker, job, "Executa", "queue:work redis")
+Rel(job, canais, "Envia lembrete")
+Rel(job, models, "Carrega agendamento")
+Rel(canais, whatsapp, "Template de lembrete", "HTTPS")
+Rel(canais, twilio, "SMS de fallback", "HTTPS")
+Rel(erros, sentry, "Exceções", "HTTPS")
+
+@enduml
