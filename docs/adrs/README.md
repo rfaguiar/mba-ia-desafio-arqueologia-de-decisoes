@@ -96,3 +96,25 @@ flowchart LR
 ```
 
 ADR-002 e ADR-015 não têm relação registrada nas fontes e aparecem como nós isolados.
+
+## Candidatos avaliados que não viraram ADR
+
+Regra dos 3 Es: para virar ADR, a decisão precisa ser **estrutural** (muda a forma do sistema: containers, dados, integrações,
+contratos), **evidente** (há registro de que foi uma escolha, e não só um efeito) e **estável** (valeu por um período relevante, ou
+foi encerrada por outra decisão registrada). Escolha de estilo, bump de rotina, ajuste de configuração/ambiente e correção pontual não
+viram ADR. O mapeamento completo está em [_mapeamento.md](_mapeamento.md).
+
+| Candidato | Evidência | E que falha | Por que ficou de fora |
+|---|---|---|---|
+| Sessão no Redis | `4e96d46` (2021-08-17); `contexto/slack/arquitetura.md` 2021-08-10 ("sessão é só SESSION_DRIVER=redis") | Estrutural | Troca de driver por configuração (4 linhas em `config/session.php`, `config/cache.php` e `.env.example`). A decisão estrutural daquele dia, tirar o estado local das instâncias, está na ADR-012. |
+| Remoção do canal de e-mail dos lembretes | `5b4aca3` (2023-12-05) | Estrutural, Evidente | Apaga `app/Lembretes/Canais/EmailCanal.php`, sem uso desde `16d93d2`. É limpeza de código morto, sem rastro de discussão. As decisões de canal estão nas ADR-008 e 016. |
+| Scheduler em contêiner próprio | `d93c79b` (2021-06-15) | Evidente | Só muda o `docker-compose.yml` de desenvolvimento, sem rastro. Aparece como consequência na ADR-011, com `Needs Input` sobre como roda em produção. |
+| Evento de mudança de status com listeners | `8aad4ed` (2022-10-04), `9c5c3ab`, `3f24942` | Estrutural, Evidente | Padrão interno do Laravel dentro do mesmo processo (log e aviso da lista de espera), sem discussão nem alternativas registradas. Está descrito no HLD. |
+| Upgrades de Laravel e PHP (6, 8, 9, 10; PHP 7.4 a 8.2) | `5f57d55`, `2069974`, `9cae2ef`, `40d1dc9`; `contexto/slack/arquitetura.md` 2023-07-05 | Estrutural | Manutenção de rotina: "a api não mudou nada pra fora, ... só dependência". |
+| php-cs-fixer trocado pelo Pint | `d179407`, `97ab0bf` (2023-01-10); `contexto/slack/geral.md` 2023-01-10 | Estrutural | Ferramenta de formatação e estilo de código. |
+| Versões de Postgres e Redis, tags fixas no compose | `ea99585`, `3962b4f`, `c83bd4a`, `989d7cc` | Estrutural | Bump de versão de imagem, sem mudar a forma do sistema. |
+| Timeout, tries e backoff do job de lembrete | `83763e2` (2024-03-12); `contexto/slack/arquitetura.md` 2024-03-12 | Estrutural | Ajuste de parâmetros de uma decisão existente (ADR-006), depois da instabilidade do Twilio. |
+| Health check, saída do mailhog, gzip, entrypoint com migrate, MinIO trocado por s3mock | `3f8c39d`, `9ca4b39`, `239b90b`, `eff7ee9`, `23ac85a` | Estrutural | Configuração de servidor e do ambiente de desenvolvimento. |
+| Extração do serviço de disponibilidade | `e3b2252` (2025-01-21), `a09664a`, `8cd4f7d` | Estrutural | Refatoração interna (`app/Agenda/Disponibilidade.php`) sem efeito fora do módulo. |
+| GraphQL para o app e agenda como microsserviço | `dd800dc` (2019-07-03); `docs/ARQUITETURA.md`, "Próximos passos" | Evidente, Estável | Intenções de 2019 sem nenhum commit que as implemente. O caminho real está nas ADR-001 e 009 (a ADR-009 registra a divergência). |
+| Janela de deploy fora do horário comercial e congelamentos de fim de ano | `a3612e0`; `docs/postmortems/2022-04-12-deploy-travado.md` (ações); `contexto/slack/geral.md` 2024-12-13 | Estrutural | Regra de processo da equipe, não de arquitetura. |
