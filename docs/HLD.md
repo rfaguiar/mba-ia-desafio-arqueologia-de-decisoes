@@ -146,3 +146,84 @@ sequenceDiagram
 Upload (`POST /agendamentos/{id}/anexos`; pdf, jpg, png ou txt de até 10 MB) → `ArmazenamentoAnexos::guardar` grava em
 `tenants/{tenant_id}/agendamentos/{id}/{uuid}.{ext}` no S3 e registra a linha em `anexos`. Download (`GET /anexos/{id}`): o Laravel confere login
 e tenant e **redireciona** para uma URL pré-assinada válida por 10 minutos. O bucket não é público.
+
+## 5. Modelo de dados
+
+Um banco PostgreSQL, **schema `public` único**. Todas as tabelas da clínica têm `tenant_id` → `tenants.id`
+(`database/migrations/2022_06_09_162000_add_tenant_id_to_tabelas_da_clinica.php`).
+
+```mermaid
+erDiagram
+    tenants ||--o{ users : "equipe"
+    tenants ||--o{ profissionais : ""
+    tenants ||--o{ servicos : ""
+    tenants ||--o{ pacientes : ""
+    profissionais ||--o{ disponibilidades : "faixas por dia da semana"
+    profissionais ||--o{ bloqueios : "folgas/férias"
+    pacientes ||--o{ agendamentos : ""
+    profissionais ||--o{ agendamentos : ""
+    servicos ||--o{ agendamentos : "duração define o fim"
+    agendamentos ||--o{ anexos : "arquivo no S3"
+    pacientes ||--o{ lista_espera : ""
+    pacientes ||--o{ personal_access_tokens : "tokens Sanctum"
+```
+
+| Tabela | Destaques |
+|---|---|
+| `tenants` | `nome`, `slug` (único, usado no login da API), `timezone` (padrão America/Sao_Paulo). A coluna `schema` foi removida em 2022 (`database/migrations/2022_06_28_113000_remove_schema_from_tenants_table.php`) |
+| `users` | Equipe da clínica; `papel` em `admin`, `recepcao`, `profissional`; `tenant_id` |
+| `pacientes` | `cpf` **cifrado** (cast `encrypted`), `cpf_hash` (HMAC para busca), `senha` do app (hash), `aceita_whatsapp`; único por (`tenant_id`, `email`) |
+| `agendamentos` | `inicio`, `fim`, `status` (`agendado`, `confirmado`, `cancelado`, `faltou`, `realizado`), `convenio`, `link_teleconsulta`, `notas_clinicas` **cifradas**, `lembrete_enviado_em` |
+| `profissionais`, `servicos`, `disponibilidades`, `bloqueios` | Agenda; bloqueios de vários dias (`data_fim`) |
+| `anexos` | `caminho` no bucket, `nome_original`, `tipo`, `tamanho` |
+| `lista_espera` | `data_desejada`, profissional/serviço opcionais, `avisado_em` |
+| `personal_access_tokens` | Tokens Sanctum dos pacientes (um por dispositivo) |
+| `failed_jobs` | Jobs que esgotaram as tentativas |
+
+## 6. Interfaces públicas
+
+### 6.1 API do app (`routes/api.php`), versão na URL ([ADR-009](adrs/ADR-009-api-rest-versionada-na-url.md))
+
+| Método e rota | Autenticação | Descrição |
+|---|---|---|
+| `POST /api/v1/auth/token` | — | `{email, senha, clinica, dispositivo?}` → token Bearer (Sanctum) |
+| `GET /api/v1/horarios` | Bearer | Horários livres de um profissional/serviço numa data (rejeita data no passado) |
+| `GET /api/v1/agendamentos` | Bearer | Agendamentos do paciente, paginados (20) |
+| `POST /api/v1/agendamentos` | Bearer | Marca (`profissional_id`, `servico_id`, `inicio`, `convenio?`) ou reagenda (`reagendar_de`); 201, 409 ou 422 |
+| `DELETE /api/v1/agendamentos/{id}` | Bearer | Cancela agendamento do próprio paciente (404 se for de outro) |
+
+Todas as rotas da API passam por `throttle:api` (60 por minuto por usuário ou IP, `app/Providers/RouteServiceProvider.php`).
+
+### 6.2 Painel (`routes/web.php`)
+
+`/login`, `/logout`, `/agenda`, `/agendamentos/novo`, `POST /agendamentos`, `PATCH /agendamentos/{id}/status`, anexos, `/pacientes`
+(lista, busca por CPF, ficha, cadastro), `/profissionais`, `/lista-espera`. Tudo, exceto o login, exige `auth` e `tenant`.
+
+### 6.3 Operação
+
+- `GET /health` → `{"status":"ok"}`, sem autenticação.
+- Comandos Artisan: `lembretes:enfileirar` (agendado), `relatorios:faltas {clinica} --mes=`, `pacientes:criptografar`.
+
+### 6.4 Integrações de saída
+
+| Sistema | Protocolo | Uso |
+|---|---|---|
+| WhatsApp Cloud API (Meta) | HTTPS (`graph.facebook.com`, template aprovado) | Lembrete principal ([ADR-016](adrs/ADR-016-whatsapp-como-canal-principal-de-lembretes.md)) |
+| Twilio | HTTPS (API REST) | SMS de fallback ([ADR-008](adrs/ADR-008-sms-via-twilio-para-lembretes.md)) |
+| Amazon S3 | HTTPS (API S3) | Anexos ([ADR-012](adrs/ADR-012-anexos-no-s3-com-url-pre-assinada.md)) |
+| Sentry | HTTPS | Exceções (pacote sentry/sentry-laravel) |
+
+Não há envio de e-mail no HEAD: `MAIL_MAILER=log`, e o canal de e-mail dos lembretes foi removido em `5b4aca3`.
+
+## 7. Escalabilidade
+
+- **Aplicação sem estado local**: sessão no Redis e anexos no S3 permitem várias instâncias atrás do balanceador. Em produção, rodam duas
+  [rastro] ([ADR-012](adrs/ADR-012-anexos-no-s3-com-url-pre-assinada.md)).
+- **Trabalho pesado fora da requisição**: lembretes saem por fila no Redis, com worker dedicado; o enfileiramento só seleciona e despacha
+  ([ADR-006](adrs/ADR-006-fila-redis-com-worker-dedicado.md)). Mais workers escalam o envio; as travas no cache evitam duplicidade.
+- **Deploy independe do número de clínicas**: com schema único, a migration roda uma vez ([ADR-014](adrs/ADR-014-schema-unico-com-tenant-id.md)).
+  O motivo foi o incidente de 2022, quando o deploy levou 5h30 com 380 schemas.
+- **Banco**: um único PostgreSQL para todas as clínicas, com índices por `tenant_id`. Limite de conexões do RDS citado como preocupação em 2022 [rastro].
+- **Busca de pacientes** no próprio banco; o Meilisearch foi testado e rejeitado para o volume atual (~30 mil pacientes na maior clínica)
+  ([ADR-015](adrs/ADR-015-busca-de-pacientes-com-meilisearch.md), Rejected).
+- **Agendamento concorrente**: transação com `lockForUpdate` no profissional e checagem de conflito (409).
