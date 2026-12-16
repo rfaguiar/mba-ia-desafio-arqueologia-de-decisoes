@@ -51,3 +51,19 @@ Formato: o que a IA afirmou → evidência que desmentiu → correção.
   até o último commit que implementa a decisão. Como os dois commits são do dia 1, a data da ata cairia fora dela.
 - **Correção:** as ADR-001 e 002 usam 2019-04-01, a data de `c5c258b`, citado nas duas. O critério de data ficou escrito no mapeamento
   (`docs/adrs/_mapeamento.md`, triagem): primeiro registro citado na ADR, nunca depois do último commit de implementação.
+
+## E6. Papel inventado para um commit na ADR-009 (fase 3)
+
+- **Afirmação da IA:** no rascunho da ADR-009, `4381c6b` foi descrito como o commit que "cria a estrutura de `routes/api.php` usada pela v1".
+- **Evidência:** `git show --stat 4381c6b` mostra só 3 linhas alteradas em `routes/api.php` (o arquivo já existia no skeleton do Laravel),
+  e as rotas da v1 só aparecem em `e75f608`, `c1f87bc`, `5d1b376` e `b267361`.
+- **Correção:** a evidência passou a dizer só o que o diff prova: "primeiro commit da API; altera `routes/api.php`".
+
+## E7. Consequência deduzida sem fonte na ADR-013 (fase 3)
+
+- **Afirmação da IA:** o rascunho da ADR-013 dizia que, com a criptografia, o CPF deixava de "servir para busca parcial".
+- **Evidência:** nem o e-mail da DPO (`contexto/emails/2022-05-03-dpo-criptografia.md`) nem a ata de 2022-05-20 falam de busca parcial.
+  O e-mail diz só que "o CPF criptografado não pode ser pesquisado diretamente". A busca parcial era uma inferência da IA sobre o mecanismo,
+  apresentada como consequência registrada.
+- **Correção:** a frase ficou restrita ao que a fonte diz ("deixa de ser pesquisável diretamente: a busca passa a depender do hash").
+  Regra reforçada para as ADRs seguintes: consequência sem fonte vira `Needs Input` ou fica de fora.
