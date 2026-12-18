@@ -32,7 +32,7 @@ Um único canal vale para todas as clínicas, escolhido por configuração (`con
 
 - Novos canais entram sem mexer no job: em 2020, um `LogCanal` para desenvolvimento (`8e6ba6a`); em 2023, o WhatsApp entrou "como mais uma
   implementação do `CanalLembrete`, com uma cadeia que tenta o whatsapp e cai pro sms. quase não mexemos no job" (Marcos, `contexto/slack/geral.md`,
-  2023-09-12). Juliana: "a interface de 2020 se pagou" (ver ADR-016).
+  2023-09-12). Juliana: "a interface de 2020 se pagou" (ver ADR-015).
 
 ### Negativas
 

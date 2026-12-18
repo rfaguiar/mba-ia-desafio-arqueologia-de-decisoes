@@ -88,7 +88,7 @@ forma como o scheduler roda em produção não aparecem no código: `Needs Input
 | Armazenamento de anexos | `app/Anexos/ArmazenamentoAnexos.php` | Grava no disco `s3` e gera URL temporária de 10 minutos | [ADR-012](adrs/ADR-012-anexos-no-s3-com-url-pre-assinada.md) |
 | Enfileiramento de lembretes | `app/Console/Commands/EnfileirarLembretes.php` (`lembretes:enfileirar`) | Por clínica, no fuso dela, seleciona agendamentos das próximas 24 h e despacha um job por agendamento, com trava no cache | [ADR-006](adrs/ADR-006-fila-redis-com-worker-dedicado.md) |
 | Job de lembrete | `app/Jobs/EnviarLembreteAgendamento.php` | Fila `notificacoes`; 3 tentativas, timeout de 30 s, backoff de 30/120/300 s; grava `lembrete_enviado_em` | [ADR-006](adrs/ADR-006-fila-redis-com-worker-dedicado.md) |
-| Canais de lembrete | `app/Lembretes/CanalLembrete.php`, `FabricaDeCanais`, `CanalComFallback`, `app/Lembretes/Canais/WhatsAppCloud.php`, `app/Lembretes/Canais/SmsTwilio.php`, `app/Lembretes/Canais/LogCanal.php` | Cadeia WhatsApp → SMS. Driver `log` em dev | [ADR-007](adrs/ADR-007-interface-de-canal-de-lembrete.md), [ADR-016](adrs/ADR-016-whatsapp-como-canal-principal-de-lembretes.md), [ADR-008](adrs/ADR-008-sms-via-twilio-para-lembretes.md) |
+| Canais de lembrete | `app/Lembretes/CanalLembrete.php`, `FabricaDeCanais`, `CanalComFallback`, `app/Lembretes/Canais/WhatsAppCloud.php`, `app/Lembretes/Canais/SmsTwilio.php`, `app/Lembretes/Canais/LogCanal.php` | Cadeia WhatsApp → SMS. Driver `log` em dev | [ADR-007](adrs/ADR-007-interface-de-canal-de-lembrete.md), [ADR-015](adrs/ADR-015-whatsapp-como-canal-principal-de-lembretes.md), [ADR-008](adrs/ADR-008-sms-via-twilio-para-lembretes.md) |
 | Criptografia de campo | casts `encrypted` em `app/Models/Paciente.php` (`cpf`) e `app/Models/Agendamento.php` (`notas_clinicas`); `app/Criptografia/HashCpf.php` | CPF e notas cifrados; busca por CPF via HMAC-SHA256 (`cpf_hash`) | [ADR-013](adrs/ADR-013-criptografia-de-campos-sensiveis.md) |
 | Eventos de status | `app/Events/AgendamentoStatusAlterado.php`; listeners `RegistrarMudancaDeStatus` e `AvisarListaEspera` | Log de auditoria da mudança de status; marca como avisadas as entradas da lista de espera do dia quando há cancelamento | — (sem ADR, ver descartados) |
 | Comandos operacionais | `relatorios:faltas` (`app/Console/Commands/RelatorioFaltas.php`), `pacientes:criptografar` | Relatório de faltas por profissional (manual); conversão de dados para criptografia | — |
@@ -209,7 +209,7 @@ e o logout (só `auth`).
 
 | Sistema | Protocolo | Uso |
 |---|---|---|
-| WhatsApp Cloud API (Meta) | HTTPS (`graph.facebook.com`, template aprovado) | Lembrete principal ([ADR-016](adrs/ADR-016-whatsapp-como-canal-principal-de-lembretes.md)) |
+| WhatsApp Cloud API (Meta) | HTTPS (`graph.facebook.com`, template aprovado) | Lembrete principal ([ADR-015](adrs/ADR-015-whatsapp-como-canal-principal-de-lembretes.md)) |
 | Twilio | HTTPS (API REST) | SMS de fallback ([ADR-008](adrs/ADR-008-sms-via-twilio-para-lembretes.md)) |
 | Amazon S3 | HTTPS (API S3) | Anexos ([ADR-012](adrs/ADR-012-anexos-no-s3-com-url-pre-assinada.md)) |
 | Sentry | HTTPS | Exceções (pacote sentry/sentry-laravel) |
@@ -225,8 +225,7 @@ Não há envio de e-mail no HEAD: `MAIL_MAILER=log`, e o canal de e-mail dos lem
 - **Deploy independe do número de clínicas**: com schema único, a migration roda uma vez ([ADR-014](adrs/ADR-014-schema-unico-com-tenant-id.md)).
   O motivo foi o incidente de 2022, quando o deploy levou 5h30 com 380 schemas.
 - **Banco**: um único PostgreSQL para todas as clínicas, com índices por `tenant_id`. Limite de conexões do RDS citado como preocupação em 2022 [rastro].
-- **Busca de pacientes** no próprio banco; o Meilisearch foi testado e rejeitado para o volume atual (~30 mil pacientes na maior clínica)
-  ([ADR-015](adrs/ADR-015-busca-de-pacientes-com-meilisearch.md), Rejected).
+- **Busca de pacientes** no próprio banco, sem buscador dedicado; a maior clínica tinha cerca de 30 mil pacientes em 2023 [rastro].
 - **Agendamento concorrente**: transação com `lockForUpdate` no profissional e checagem de conflito (409).
 
 ## 8. Segurança
@@ -276,7 +275,7 @@ Riscos observados no HEAD. São leitura deste HLD, não decisões registradas.
 | Um schema por clínica, `DefinirSchemaTenant`, `tenants:migrate`, `tenants:criar` | Schema único com `tenant_id` | [ADR-003](adrs/ADR-003-isolamento-de-clinicas-por-schema.md) → [ADR-014](adrs/ADR-014-schema-unico-com-tenant-id.md) |
 | VPS única, `scripts/deploy.sh`, cron do servidor | AWS (RDS, ElastiCache, S3); contêiner `scheduler` em dev | [ADR-004](adrs/ADR-004-hospedagem-em-vps-unica.md) → [ADR-011](adrs/ADR-011-migracao-da-vps-para-a-aws.md) |
 | `lembretes:enviar` síncrono por SMTP | `lembretes:enfileirar` + fila + worker | [ADR-005](adrs/ADR-005-lembretes-por-comando-agendado-sincrono.md) → [ADR-006](adrs/ADR-006-fila-redis-com-worker-dedicado.md) |
-| Lembrete por e-mail; mailhog no compose | WhatsApp com fallback para SMS; sem e-mail | [ADR-016](adrs/ADR-016-whatsapp-como-canal-principal-de-lembretes.md) |
+| Lembrete por e-mail; mailhog no compose | WhatsApp com fallback para SMS; sem e-mail | [ADR-015](adrs/ADR-015-whatsapp-como-canal-principal-de-lembretes.md) |
 | Anexos no disco local, servidos pelo Laravel | S3 com URL pré-assinada | [ADR-012](adrs/ADR-012-anexos-no-s3-com-url-pre-assinada.md) |
 | Sessão em arquivo | Sessão no Redis | [ADR-012](adrs/ADR-012-anexos-no-s3-com-url-pre-assinada.md) (contexto) |
 | Laravel 5.8 | Laravel 10 / PHP 8.2 | — (upgrade de rotina) |

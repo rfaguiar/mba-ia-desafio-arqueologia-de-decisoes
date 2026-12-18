@@ -29,7 +29,7 @@ Convenções: hash curto de 7 caracteres; datas de commit em `--date=short` (dat
 | C13 | Sessão no Redis | 2021-08-10 (slack) | `4e96d46` | `config/session.php` | slack #arquitetura 2021-08-10 | mesmo incidente (sessão em arquivo por instância) |
 | C14 | Criptografia de campo (`cpf`, `notas_clinicas`) + `cpf_hash` (HMAC) | 2022-05-03 (e-mail) | `1be1d22`, `98ff77d`, `1896d92`, `0b019de` | `app/Models/Paciente.php`, `app/Models/Agendamento.php`, `app/Criptografia/HashCpf.php`, `app/Console/Commands/CriptografarDadosPacientes.php` | e-mail DPO 2022-05-03/04; ata 2022-05-20 ("Condição para a migração") | orientação da DPO para a unificação; criptografia de disco do RDS não basta; busca por CPF via hash com chave |
 | C15 | Schema único com `tenant_id` e escopo global | 2022-04-14 (postmortem, ação "avaliar o modelo") | `396964c`, `e75b0d0`, `08fab1a`, `f60eb60`, `f61f605`, `827b1b7`, `9356b12`, `d7a7363` | `app/Tenancy/BelongsToTenant.php`, `app/Tenancy/TenantScope.php`, `app/Http/Middleware/IdentificarTenant.php`, `database/migrations/2022_06_09_162000_add_tenant_id_to_tabelas_da_clinica.php` | postmortem 2022-04-12; ata 2022-05-20; slack 2022-06-27; slack #geral 2023-10-17 | ata: tempo de migration cresce com o nº de clínicas e há estado misto no deploy. Descartadas: (a) migrations em paralelo, (b) banco por clínica, (c) RLS. **Divergência**: #geral 2023-10-17 diz que foi para economizar RDS |
-| C16 | Busca de pacientes com Scout + Meilisearch | 2023-05-09 (slack #geral) | `a08461f`, `0494bd3`, `8629f57`, `c99efbb`, `307e564`, `a9de541` | `config/scout.php` (removido), `app/Http/Controllers/PacienteController.php` | slack #geral 2023-05-09, 05-24, 06-06 | teste de 2 semanas; rejeitado: mais um serviço para manter, ganho pequeno para o volume (≈ 30 mil pacientes na maior clínica) |
+| C16 | Busca de pacientes com Scout + Meilisearch | 2023-05-09 (slack #geral) | `a08461f`, `0494bd3`, `8629f57`, `c99efbb`, `307e564`, `a9de541` | `config/scout.php` (removido), `app/Http/Controllers/PacienteController.php` | slack #geral 2023-05-09, 05-24, 06-06 | teste de 2 semanas; revertido: mais um serviço para manter, ganho pequeno para o volume (≈ 30 mil pacientes na maior clínica) |
 | C17 | WhatsApp (Cloud API da Meta) como canal principal, SMS de fallback, com opt-in | 2023-09-05 (`174d1ba`) | `174d1ba`, `e1dc55f`, `16d93d2`, `0e38e8f` | `app/Lembretes/Canais/WhatsAppCloud.php`, `app/Lembretes/CanalComFallback.php`, `app/Lembretes/FabricaDeCanais.php`, `config/lembretes.php` | slack #geral 2023-09-12 | piloto: faltas de 18% → 11%; SMS caro e pouco lido. BSP descartado (custo por mensagem, mais um intermediário com dado de paciente) |
 | C18 | Remoção do canal de e-mail | 2023-12-05 | `5b4aca3` | `app/Lembretes/Canais/EmailCanal.php` (removido) | nenhum | **Needs Input** (sem rastro); classe sem uso desde `16d93d2` (`config/lembretes.php` lista só whatsapp e sms) |
 | C19 | Scheduler em contêiner próprio (`schedule:work`) | 2021-06-15 | `d93c79b` | `docker-compose.yml` | nenhum | **Needs Input**; muda o ambiente de dev depois de `cad4e26` tirar o `scripts/crontab` |
@@ -47,9 +47,9 @@ Convenções: hash curto de 7 caracteres; datas de commit em `--date=short` (dat
 
 Estrutural = muda a forma do sistema (containers, dados, integrações, contratos) e não só um detalhe local.
 Evidente = há registro de que foi uma escolha (commit que implementa mais rastro, ou um conjunto de commits que não deixa dúvida).
-Estável = valeu por um período relevante, ou foi encerrada por outra decisão registrada.
+Estável = valeu por um período relevante, ou foi substituída por outra decisão registrada. Experimento temporário revertido não é estável.
 
-### Viram ADR (16)
+### Viram ADR (15)
 
 | ADR | Candidato | Data adotada | Fonte da data | Status | Relações |
 |---|---|---|---|---|---|
@@ -60,15 +60,14 @@ Estável = valeu por um período relevante, ou foi encerrada por outra decisão 
 | 005 | C05 Lembretes síncronos por comando agendado | 2019-06-03 | slack #arquitetura | Superseded | superseded by 006 |
 | 006 | C06 Fila Redis + worker | 2020-02-12 | slack #arquitetura | Accepted | supersedes 005 |
 | 007 | C07 Interface `CanalLembrete` | 2020-03-10 | slack #arquitetura / `850b301` | Accepted | depends on 006 |
-| 008 | C08 SMS via Twilio | 2020-03-10 | slack #arquitetura | Accepted | depends on 007; amended by 016 |
+| 008 | C08 SMS via Twilio | 2020-03-10 | slack #arquitetura | Accepted | depends on 007; amended by 015 |
 | 009 | C09 API REST `/api/v1` | 2021-02-17 | slack #arquitetura | Accepted | relates to 001 |
 | 010 | C10 Sanctum | 2021-02-17 | slack #arquitetura | Accepted | depends on 009 |
 | 011 | C11 VPS → AWS | 2021-06-07 | slack #arquitetura | Accepted | supersedes 004 |
 | 012 | C12 Anexos no S3 | 2021-08-10 | slack #arquitetura / `72295a3` | Accepted | depends on 011 |
 | 013 | C14 Criptografia de campo | 2022-05-03 | e-mail da DPO | Accepted | — |
 | 014 | C15 Schema único com `tenant_id` | 2022-05-20 | ata tenancy | Accepted | supersedes 003; depends on 013 |
-| 015 | C16 Scout + Meilisearch | 2023-05-09 | slack #geral | Rejected | — |
-| 016 | C17 WhatsApp com fallback SMS | 2023-09-12 | slack #geral / `16d93d2` | Accepted | amends 008; depends on 007 |
+| 015 | C17 WhatsApp com fallback SMS | 2023-09-12 | slack #geral / `16d93d2` | Accepted | amends 008; depends on 007 |
 
 Critério de data: a data do primeiro registro da decisão nas fontes **citado na ADR** (a ata, o Slack ou o primeiro commit), que
 fica antes do último commit que a implementa. Nas ADR-001 e 002, o primeiro registro é o commit `c5c258b` (2019-04-01), um dia antes
@@ -89,7 +88,8 @@ Divergências a registrar:
 | Candidato | Evidência | Qual E falha | Justificativa |
 |---|---|---|---|
 | C13 Sessão no Redis | `4e96d46`; slack 2021-08-10 | Estrutural | troca de driver por configuração (4 linhas). O que mudou a arquitetura naquele dia foi tirar o estado local da instância, registrado na ADR-012 |
-| C18 Remoção do canal de e-mail | `5b4aca3` | Estrutural, Evidente | apaga uma classe sem uso desde `16d93d2`; a decisão de canal está nas ADR-008 e 016; não há rastro de discussão |
+| C16 Scout + Meilisearch (teste) | `a08461f`, `0494bd3`, `8629f57`; reverts `c99efbb`, `307e564`, `a9de541`; slack #geral 2023-05-09 a 2023-06-07 | Estável, Estrutural | teste de duas semanas, revertido em 2023-06-06; nada dele ficou no código (era a ADR-015 `Rejected`, retirada na correção do desafio) |
+| C18 Remoção do canal de e-mail | `5b4aca3` | Estrutural, Evidente | apaga uma classe sem uso desde `16d93d2`; a decisão de canal está nas ADR-008 e 015; não há rastro de discussão |
 | C19 Scheduler em contêiner próprio | `d93c79b` | Evidente | só muda o compose de dev, sem rastro; aparece como consequência da ADR-011 |
 | C20 Evento de status com listeners | `8aad4ed`, `9c5c3ab`, `3f24942` | Estrutural, Evidente | padrão interno do Laravel dentro do mesmo processo, sem rastro de discussão nem de alternativas |
 | C21 Upgrades de Laravel/PHP | `5f57d55`, `2069974`, `9cae2ef`, `40d1dc9` | Estrutural | manutenção de rotina; o slack de 2023-07-05 confirma que "a api não mudou nada pra fora" |
