@@ -1,4 +1,4 @@
-# ADR-016: WhatsApp pela Cloud API da Meta como canal principal dos lembretes, com SMS de fallback e opt-in do paciente
+# ADR-015: WhatsApp pela Cloud API da Meta como canal principal dos lembretes, com SMS de fallback e opt-in do paciente
 
 - Status: Accepted
 - Data: 2023-09-12

@@ -14,7 +14,7 @@ Enunciado original do desafio: [README do repositório base](https://github.com/
 |---|---|---|
 | 1 | Este README: como o trabalho foi feito | `README.md` |
 | 2 | Índice das decisões: tabela, linha do tempo, grafo de relações e candidatos descartados | [docs/adrs/README.md](docs/adrs/README.md) |
-| 3 | As 16 ADRs, em ordem cronológica (comece pelas que o grafo liga: 003 → 014, 004 → 011, 005 → 006, 008 → 016) | [docs/adrs/](docs/adrs/) |
+| 3 | As 15 ADRs, em ordem cronológica (comece pelas que o grafo liga: 003 → 014, 004 → 011, 005 → 006, 008 → 015) | [docs/adrs/](docs/adrs/) |
 | 4 | HLD do sistema de hoje, com links para as ADRs vigentes | [docs/HLD.md](docs/HLD.md) |
 | 5 | C4 de hoje: contexto, containers e componentes da aplicação | [docs/c4/horalis-c1.puml](docs/c4/horalis-c1.puml), [horalis-c2.puml](docs/c4/horalis-c2.puml), [horalis-c3.puml](docs/c4/horalis-c3.puml) |
 | 6 | Bastidores: mapeamento de 30 candidatos, diário de erros da IA, script de verificação | [_mapeamento.md](docs/adrs/_mapeamento.md), [_diario.md](docs/adrs/_diario.md), [_verificacao.py](docs/adrs/_verificacao.py) |
@@ -53,7 +53,8 @@ A investigação seguiu a ordem de força das fontes: primeiro o que diz **por q
    então o porquê não está no git.
 3. **Código do HEAD**: tenancy, lembretes, API, anexos, criptografia, configuração e infraestrutura de dev.
 4. **Mapeamento** de 30 candidatos (os dois últimos incluídos na auditoria final) com data, hashes, arquivos, rastro e o que as fontes dizem do porquê ([_mapeamento.md](docs/adrs/_mapeamento.md)).
-5. **Triagem pelos 3 Es**: 16 viraram ADR, 14 ficaram de fora com justificativa. Relações (supersedes, amends, depends on, relates to) e
+5. **Triagem pelos 3 Es**: 15 viraram ADR, 15 ficaram de fora com justificativa (o teste do Meilisearch era uma ADR `Rejected` e
+   passou para os descartados na correção do desafio; ver o erro E11). Relações (supersedes, amends, depends on, relates to) e
    divergências definidas antes de escrever.
 6. **ADRs**, um commit por ADR ou por par ligado por supersedes/amends, cada um depois do gate passar.
 7. **Índice**: tabela, linha do tempo, Mermaid conferido por script contra os metadados, descartados.
@@ -69,7 +70,7 @@ docs/fase-7-readme), commits atômicos com o gate passando, PR para a `main` do 
 - **Data da ADR = primeiro registro da decisão citado na própria ADR**, nunca depois do último commit que a implementa. Por isso as ADR-001 e
   002 têm a data do primeiro commit (2019-04-01), e não a da ata (2019-04-02); ver o erro E5 abaixo.
 - **Uma decisão por ADR**: a interface de canal (ADR-007) e a escolha do SMS/Twilio (ADR-008) nasceram na mesma conversa, mas uma sobrevive à
-  outra (a ADR-016 emenda a 008 e reaproveita a 007).
+  outra (a ADR-015 emenda a 008 e reaproveita a 007).
 - **Divergência registrada, não resolvida em silêncio**: o motivo da unificação de schemas (ata de 2022-05-20: deploy; Slack de 2023-10-17:
   economia de RDS) está na ADR-014, com a escolha da ata justificada.
 - **`Needs Input` onde não há fonte**: o porquê do PostgreSQL (ADR-002), da VPS (ADR-004) e da AWS (ADR-011), entre outros.
@@ -137,7 +138,7 @@ O modelo de ADR que a IA recebeu na fase 3, adaptado do MADR às regras do enunc
 
 ## Erros da IA que foram pegos
 
-Todos estão no [diário](docs/adrs/_diario.md), registrados na hora (E1 a E10). Os mais relevantes:
+Todos estão no [diário](docs/adrs/_diario.md), registrados na hora (E1 a E10) ou ao receber a correção do desafio (E11). Os mais relevantes:
 
 **1. Consequência deduzida apresentada como registrada (E7).** No rascunho da ADR-013, a IA escreveu que, com a criptografia, o CPF deixava
 de "servir para busca parcial". *Evidência:* nem o e-mail da DPO (`contexto/emails/2022-05-03-dpo-criptografia.md`) nem a ata de 2022-05-20
@@ -166,6 +167,11 @@ no devfullcycle. Na fase 0, a IA filtrou a saída do `gh` por um campo que não 
 plano como errado. *Evidência:* na auditoria final, `gh api repos/rfaguiar/mba-ia-desafio-arqueologia-de-decisoes -q .parent.full_name`
 voltou "devfullcycle/mba-ia-desafio-arqueologia-de-decisoes". *Correção:* o registro foi reescrito; o `--repo` explícito, mantido por
 precaução em todos os PRs, era de fato necessário. Uma correção da IA também precisa de prova.
+
+**7. Experimento temporário registrado como ADR (E11).** A IA criou uma ADR `Rejected` para o teste do Meilisearch, e o erro só foi pego na
+correção do desafio. *Evidência:* o teste entrou em `a08461f`, `0494bd3` e `8629f57` (maio de 2023) e saiu nos reverts `c99efbb`, `307e564` e
+`a9de541` (2023-06-06); não há nada dele no HEAD. *Correção:* a ADR foi retirada, o candidato foi para os descartados do índice (falha em estável
+e estrutural), e a ADR do WhatsApp passou de 016 para 015, para a numeração não ter buraco.
 
 Também foram pegos: uma lista inicial de candidatos sem Postgres e sem a VPS, o que deixaria de fora a substituição VPS → AWS (E2); um papel
 inventado para o commit `4381c6b` (E6); caminhos abreviados no HLD que não existem no git (E8); e um diagrama de sequência do HLD que não

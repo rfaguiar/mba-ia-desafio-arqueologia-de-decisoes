@@ -98,3 +98,12 @@ Formato: o que a IA afirmou → evidência que desmentiu → correção.
 - **Correção:** as mensagens foram reescritas sem `;`, e o diagrama foi renderizado de novo sem erro. Lição: "sintaxe padrão" não substitui
   renderizar.
 
+## E11. Experimento temporário registrado como ADR (correção do desafio)
+
+- **Afirmação da IA:** na triagem, o teste de busca com Laravel Scout e Meilisearch passou pelos 3 Es e virou uma ADR `Rejected` (a antiga ADR-015).
+- **Evidência:** quem apontou o erro foi a correção do desafio. O próprio rastro chama de teste ("ok, mas é teste. duas semanas e a gente
+  decide", `contexto/slack/geral.md`, 2023-05-09). Os commits `a08461f`, `0494bd3` e `8629f57` foram revertidos em 2023-06-06 (`c99efbb`,
+  `307e564`, `a9de541`), e não há Scout nem Meilisearch no código do HEAD.
+- **Correção:** a ADR foi retirada, e o candidato foi para os descartados do índice, por falhar em estável e em estrutural. A ADR do WhatsApp
+  passou de 016 para 015, com links, linha do tempo e grafo atualizados. Lição: ter discussão e commits torna um teste evidente, mas não
+  estável.

@@ -3,7 +3,7 @@
 - Status: Accepted
 - Data: 2020-03-10
 - Decisores: Rafael Lima (CTO), a partir da demanda trazida por Helena Duarte (CEO); integração feita por Marcos Teixeira
-- Relações: depends on [ADR-007](ADR-007-interface-de-canal-de-lembrete.md); amended by [ADR-016](ADR-016-whatsapp-como-canal-principal-de-lembretes.md)
+- Relações: depends on [ADR-007](ADR-007-interface-de-canal-de-lembrete.md); amended by [ADR-015](ADR-015-whatsapp-como-canal-principal-de-lembretes.md)
 
 ## Contexto
 
@@ -40,7 +40,7 @@ configuração para todo mundo (`ecca671`). O SMS foi para produção primeiro n
 
 ## Emenda
 
-Emendada pela [ADR-016](ADR-016-whatsapp-como-canal-principal-de-lembretes.md) (2023-09-12): o WhatsApp vira o canal principal e o SMS
+Emendada pela [ADR-015](ADR-015-whatsapp-como-canal-principal-de-lembretes.md) (2023-09-12): o WhatsApp vira o canal principal e o SMS
 fica como **fallback** (sem opt-in de WhatsApp ou se a mensagem falhar). O SMS via Twilio continua no HEAD (`app/Lembretes/Canais/SmsTwilio.php`).
 
 ## Evidências
